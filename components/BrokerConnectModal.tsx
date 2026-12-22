@@ -30,6 +30,7 @@ interface BrokerConnectModalProps {
   onRefreshAngelOne: () => Promise<void>;
   onActivate: (brokerId: BrokerId) => Promise<void>;
   onDisconnect: (brokerId: BrokerId) => Promise<void>;
+  onReload?: () => void;
 }
 
 type BrokerFilter = "ALL" | "POPULAR" | "CONNECTED";
@@ -46,6 +47,7 @@ export function BrokerConnectModal({
   onRefreshAngelOne,
   onActivate,
   onDisconnect,
+  onReload,
 }: BrokerConnectModalProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<BrokerFilter>("ALL");
@@ -93,6 +95,25 @@ export function BrokerConnectModal({
   >("steps");
   const [apiSecret, setApiSecret] = useState("");
   const [showApiSecret, setShowApiSecret] = useState(false);
+  const [upstoxStepsDone, setUpstoxStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+    s4: false,
+    s5: false,
+    s6: false,
+  });
+  const [upstoxStage, setUpstoxStage] = useState<"steps" | "form" | "connected">(
+    "steps",
+  );
+  const [iciciStepsDone, setIciciStepsDone] = useState({
+    s1: false,
+    s2: false,
+  });
+  const [iciciStage, setIciciStage] = useState<
+    "steps" | "form" | "session" | "connected"
+  >("steps");
+  const [iciciApiSession, setIciciApiSession] = useState("");
   const [refreshingAngel, setRefreshingAngel] = useState(false);
   const [angelInfoMsg, setAngelInfoMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<BrokerId | null>(null);
@@ -111,6 +132,12 @@ export function BrokerConnectModal({
   const zerodhaMeta = snapshot.zerodha?.meta;
   const zerodhaProfile = snapshot.zerodha?.profile;
   const zerodhaMargins = snapshot.zerodha?.margins;
+  const upstoxMeta = snapshot.upstox?.meta;
+  const upstoxProfile = snapshot.upstox?.profile;
+  const upstoxFunds = snapshot.upstox?.funds;
+  const iciciMeta = snapshot.icicidirect?.meta;
+  const iciciProfile = snapshot.icicidirect?.profile;
+  const iciciFunds = snapshot.icicidirect?.funds;
 
   const connectedMap = useMemo(() => {
     const map = new Map<BrokerId, ConnectedBroker>();
@@ -226,6 +253,54 @@ export function BrokerConnectModal({
       return;
     }
 
+    if (broker.id === "upstox") {
+      setClientId(upstoxMeta?.clientId ?? existing?.clientId ?? "");
+      setPassword("");
+      setApiKey("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(upstoxMeta?.hasApiKey && upstoxMeta?.hasTotpSecret);
+      setUpstoxStepsDone({
+        s1: hasSaved,
+        s2: hasSaved,
+        s3: hasSaved,
+        s4: hasSaved,
+        s5: hasSaved,
+        s6: hasSaved,
+      });
+      setUpstoxStage(
+        upstoxMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "form"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "icicidirect") {
+      setClientId(iciciMeta?.clientId ?? existing?.clientId ?? "");
+      setPassword("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      setIciciApiSession("");
+      const hasSaved = Boolean(iciciMeta?.hasApiKey && iciciMeta?.hasApiSecret);
+      setIciciStepsDone({
+        s1: hasSaved,
+        s2: Boolean(iciciMeta?.hasTotpSecret),
+      });
+      setIciciStage(
+        iciciMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "session"
+            : "steps",
+      );
+      return;
+    }
+
     setClientId(existing?.clientId ?? "");
     setPassword("");
     setApiKey("");
@@ -237,7 +312,7 @@ export function BrokerConnectModal({
     e.preventDefault();
     if (!selectedBroker) return;
 
-    if (!clientId.trim()) {
+    if (!clientId.trim() && selectedBroker.id !== "upstox") {
       setErrorMsg("Enter your Broker Client ID.");
       return;
     }
@@ -274,6 +349,19 @@ export function BrokerConnectModal({
         setErrorMsg("Paste your Dhan TOTP Secret Key.");
         return;
       }
+    } else if (selectedBroker.id === "upstox") {
+      if (!apiKey.trim() && !upstoxMeta?.hasApiKey) {
+        setErrorMsg("Enter your Upstox API Key.");
+        return;
+      }
+      if (!totpSecret.trim() && !upstoxMeta?.hasTotpSecret) {
+        setErrorMsg("Paste your Upstox TOTP Secret Key.");
+        return;
+      }
+      if (!password.trim()) {
+        setErrorMsg("Enter your 6-digit Upstox PIN.");
+        return;
+      }
     } else if (selectedBroker.authType === "apikey" && !apiKey.trim()) {
       setErrorMsg("Enter your API Key.");
       return;
@@ -296,6 +384,9 @@ export function BrokerConnectModal({
       } else if (selectedBroker.id === "dhan") {
         setPassword("");
         setDhanStage("connected");
+      } else if (selectedBroker.id === "upstox") {
+        setPassword("");
+        setUpstoxStage("connected");
       } else {
         setSelectedBroker(null);
       }
@@ -386,6 +477,80 @@ export function BrokerConnectModal({
     }
   };
 
+  const handleIciciGetLoginUrl = async () => {
+    setErrorMsg(null);
+    if (!apiKey.trim() && !iciciMeta?.hasApiKey) {
+      setErrorMsg("Enter your ICICI Direct App Key (API Key).");
+      return;
+    }
+    if (!apiSecret.trim() && !iciciMeta?.hasApiSecret) {
+      setErrorMsg("Enter your ICICI Direct Secret Key (API Secret).");
+      return;
+    }
+    setBusyId("icicidirect");
+    try {
+      const res = await fetch("/api/brokers/icicidirect/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+          totpSecret: totpSecret.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        loginUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.loginUrl) {
+        throw new Error(data.error ?? "Failed to save ICICI credentials.");
+      }
+      window.open(data.loginUrl, "_blank", "noopener,noreferrer");
+      setIciciStage("session");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "ICICI Direct setup failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleIciciConnectSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!iciciApiSession.trim()) {
+      setErrorMsg("Paste the API_Session value from the ICICI redirect URL.");
+      return;
+    }
+    setBusyId("icicidirect");
+    try {
+      const res = await fetch("/api/brokers/icicidirect/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+          totpSecret: totpSecret.trim() || undefined,
+          apiSession: iciciApiSession.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "ICICI session exchange failed.");
+      }
+      setIciciApiSession("");
+      setIciciStage("connected");
+      onReload?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "ICICI session exchange failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
@@ -437,7 +602,9 @@ export function BrokerConnectModal({
                 selectedBroker.id === "angelone" ||
                 selectedBroker.id === "groww" ||
                 selectedBroker.id === "dhan" ||
-                selectedBroker.id === "zerodha"
+                selectedBroker.id === "zerodha" ||
+                selectedBroker.id === "upstox" ||
+                selectedBroker.id === "icicidirect"
                   ? "max-w-2xl"
                   : "max-w-lg"
               }`}
@@ -488,7 +655,21 @@ export function BrokerConnectModal({
                                 : zerodhaStage === "connected"
                                   ? "Connected via Kite Connect v3"
                                   : "Enter Kite API Key & API Secret"
-                            : selectedBroker.tagline}
+                            : selectedBroker.id === "upstox"
+                              ? upstoxStage === "steps"
+                                ? "First-Time Setup Steps (Upstox TOTP)"
+                                : upstoxStage === "connected"
+                                  ? "Upstox Access Token Active"
+                                  : "Connect with API Key, TOTP Secret & PIN"
+                              : selectedBroker.id === "icicidirect"
+                                ? iciciStage === "steps"
+                                  ? "First-Time Setup Steps (Breeze API)"
+                                  : iciciStage === "session"
+                                    ? "Paste API_Session to Complete Login"
+                                    : iciciStage === "connected"
+                                      ? "Connected via Breeze API"
+                                      : "Enter Breeze App Key & Secret"
+                                : selectedBroker.tagline}
                   </p>
                 </div>
               </div>
@@ -1958,6 +2139,802 @@ export function BrokerConnectModal({
                     </button>
                   </div>
                 </form>
+              ) : selectedBroker.id === "upstox" && upstoxStage === "steps" ? (
+                <div className="mt-5 space-y-2.5">
+                  {/* Upstox Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUpstoxStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            upstoxStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {upstoxStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Log in to Upstox
+                        </span>
+                      </button>
+                      <a
+                        href="https://account.upstox.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setUpstoxStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open account.upstox.com ↗
+                      </a>
+                    </div>
+                    <p className="mt-1 pl-8 text-xs text-slate-400">
+                      Sign in to your Upstox account.
+                    </p>
+                  </div>
+
+                  {/* Upstox Step 2 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUpstoxStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          upstoxStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {upstoxStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 2 — Open TOTP Settings
+                      </span>
+                    </button>
+                    <p className="mt-1 pl-8 text-xs text-slate-400">
+                      Click on{" "}
+                      <span className="text-slate-200">Profile</span> and select{" "}
+                      <span className="text-slate-200">
+                        Time-based OTP (TOTP)
+                      </span>
+                      .
+                    </p>
+                  </div>
+
+                  {/* Upstox Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUpstoxStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          upstoxStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {upstoxStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 3 — Start Setup
+                      </span>
+                    </button>
+                    <p className="mt-1 pl-8 text-xs text-slate-400">
+                      Click{" "}
+                      <span className="text-slate-200">Enable TOTP</span>, enter
+                      the 6-digit OTP sent to your registered mobile number, and
+                      click <span className="text-slate-200">Continue</span>.
+                    </p>
+                  </div>
+
+                  {/* Upstox Step 4 */}
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUpstoxStepsDone((s) => ({ ...s, s4: !s.s4 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          upstoxStepsDone.s4
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                        }`}
+                      >
+                        {upstoxStepsDone.s4 ? "✓" : "4"}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-100">
+                        Step 4 — Copy Your TOTP Secret Key
+                      </span>
+                    </button>
+                    <p className="mt-1 pl-8 text-xs text-amber-200/90">
+                      Below the QR code, click{" "}
+                      <span className="font-semibold">
+                        &ldquo;Unable to scan? Tap to copy the key&rdquo;
+                      </span>
+                      . Save it securely — it is shown only once.
+                    </p>
+                  </div>
+
+                  {/* Upstox Step 5 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUpstoxStepsDone((s) => ({ ...s, s5: !s.s5 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          upstoxStepsDone.s5
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {upstoxStepsDone.s5 ? "✓" : "5"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 5 — Confirm Setup on Upstox
+                      </span>
+                    </button>
+                    <p className="mt-1 pl-8 text-xs text-slate-400">
+                      Scan the QR code with Google Authenticator / Authy, enter
+                      the 6-digit TOTP code on Upstox, and click{" "}
+                      <span className="text-slate-200">Enable TOTP</span>.
+                    </p>
+                  </div>
+
+                  {/* Upstox Step 6 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUpstoxStepsDone((s) => ({ ...s, s6: !s.s6 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          upstoxStepsDone.s6
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {upstoxStepsDone.s6 ? "✓" : "6"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 6 — Paste API Key &amp; TOTP Secret Here
+                      </span>
+                    </button>
+                    <p className="mt-1 pl-8 text-xs text-slate-400">
+                      Click below to enter your Upstox API Key, TOTP Secret Key,
+                      and 6-digit PIN. Our backend generates the 6-digit TOTP
+                      code automatically using{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        otplib
+                      </code>
+                      .
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setUpstoxStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "upstox" &&
+                upstoxStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {upstoxProfile?.user_name || "Upstox Trading Account"}
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          User ID:{" "}
+                          {upstoxProfile?.user_id ?? upstoxMeta?.clientId ?? "-"}
+                          {upstoxProfile?.broker
+                            ? ` • ${upstoxProfile.broker}`
+                            : ""}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">
+                          Available Margin:{" "}
+                        </span>
+                        <span className="font-semibold text-emerald-300">
+                          {typeof upstoxFunds?.equity?.available_margin ===
+                          "number"
+                            ? `₹${upstoxFunds.equity.available_margin.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Email: </span>
+                        <span>{upstoxProfile?.email || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Exchanges: </span>
+                        <span>
+                          {upstoxProfile?.exchanges?.join(", ") || "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Products: </span>
+                        <span>
+                          {upstoxProfile?.products?.join(", ") || "-"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("upstox")}
+                      disabled={busyId === "upstox"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setPassword("");
+                        setUpstoxStage("form");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "upstox" ? (
+                <form onSubmit={handleConnectSubmit} className="mt-5 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      API Key &amp; TOTP Secret saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setUpstoxStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Upstox API Key (x-api-key)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          upstoxMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Upstox API Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (Base32)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          upstoxMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Upstox TOTP Secret Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Upstox 6-Digit PIN (not saved)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter your 6-digit Upstox PIN"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("upstox") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("upstox")}
+                        disabled={busyId === "upstox"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "upstox"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "upstox"
+                        ? "Connecting Upstox..."
+                        : "Connect Upstox"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "icicidirect" &&
+                iciciStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* ICICI Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIciciStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            iciciStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {iciciStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Create an API App (Get App Key + Secret)
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://api.icicidirect.com/apiuser/home"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setIciciStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open Breeze Portal ↗
+                      </a>
+                    </div>
+                    <ul className="mt-2 space-y-1 pl-8 text-xs text-slate-400">
+                      <li>
+                        • Go to{" "}
+                        <span className="text-slate-200">Register an App</span>{" "}
+                        and enter an App Name
+                        ).
+                      </li>
+                      <li>
+                        • Open{" "}
+                        <span className="text-slate-200">View Apps</span> to
+                        copy your{" "}
+                        <span className="text-slate-200">App Key</span> and{" "}
+                        <span className="text-slate-200">Secret Key</span>.
+                      </li>
+                
+                    </ul>
+                  </div>
+
+                  {/* ICICI Step 2 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIciciStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            iciciStepsDone.s2
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {iciciStepsDone.s2 ? "✓" : "2"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 2 — Enable TOTP &amp; Get Secret Key (Optional)
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://secure.icicidirect.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setIciciStepsDone((s) => ({ ...s, s2: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open ICICI Direct ↗
+                      </a>
+                    </div>
+                    <ul className="mt-2 space-y-1 pl-8 text-xs text-slate-400">
+                      <li>
+                        • Go to{" "}
+                        <span className="text-slate-200">
+                          Profile → Security Settings → 2FA / TOTP Settings
+                        </span>
+                        .
+                      </li>
+                      <li>
+                        • Set up an external authenticator app and click{" "}
+                        <span className="text-slate-200">
+                          &ldquo;Can&apos;t scan? Copy this key&rdquo;
+                        </span>{" "}
+                        to save your Base32 TOTP Secret Key.
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setIciciStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "icicidirect" &&
+                iciciStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {iciciProfile?.idirect_user_name ||
+                            "ICICI Direct Account"}
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          User ID:{" "}
+                          {iciciProfile?.idirect_userid ??
+                            iciciMeta?.clientId ??
+                            "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">
+                          Unallocated Cash:{" "}
+                        </span>
+                        <span className="font-semibold text-emerald-300">
+                          {iciciFunds?.unallocated_balance !== undefined
+                            ? `₹${Number(iciciFunds.unallocated_balance).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Bank Balance: </span>
+                        <span>
+                          {iciciFunds?.total_bank_balance !== undefined
+                            ? `₹${Number(iciciFunds.total_bank_balance).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">
+                          Allocated Equity:{" "}
+                        </span>
+                        <span>
+                          {iciciFunds?.allocated_equity !== undefined
+                            ? `₹${Number(iciciFunds.allocated_equity).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Last Login: </span>
+                        <span>
+                          {iciciProfile?.idirect_lastlogin_time || "-"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("icicidirect")}
+                      disabled={busyId === "icicidirect"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setIciciStage("session");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "icicidirect" &&
+                iciciStage === "session" ? (
+                <form
+                  onSubmit={handleIciciConnectSession}
+                  className="mt-5 space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/75 px-4 py-3">
+                    <span className="text-xs text-slate-400">
+                      Complete login in the ICICI Direct tab, then paste{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        API_Session
+                      </code>{" "}
+                      from the redirect URL.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setIciciStage("form");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      Edit Saved Keys
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API_Session Token
+                    </label>
+                    <input
+                      type="text"
+                      value={iciciApiSession}
+                      onChange={(e) => setIciciApiSession(e.target.value)}
+                      placeholder="Paste API_Session from redirect URL"
+                      autoComplete="off"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleIciciGetLoginUrl()}
+                      disabled={busyId === "icicidirect"}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Open ICICI Login ↗
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busyId === "icicidirect"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "icicidirect"
+                        ? "Connecting..."
+                        : "Connect ICICI Direct"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "icicidirect" ? (
+                <div className="mt-5 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setIciciStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      App Key (API Key)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          iciciMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Breeze App Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Secret Key (API Secret)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          iciciMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Breeze Secret Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (Optional)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          iciciMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Base32 TOTP Secret (optional)"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("icicidirect") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("icicidirect")}
+                        disabled={busyId === "icicidirect"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleIciciGetLoginUrl()}
+                      disabled={busyId === "icicidirect"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "icicidirect"
+                        ? "Opening Login..."
+                        : "Save & Login with ICICI →"}
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <form onSubmit={handleConnectSubmit} className="mt-5 space-y-4">
                   <div>
@@ -2081,7 +3058,9 @@ export function BrokerConnectModal({
                           (broker.id === "angelone" ||
                             broker.id === "groww" ||
                             broker.id === "dhan" ||
-                            broker.id === "zerodha") &&
+                            broker.id === "zerodha" ||
+                            broker.id === "upstox" ||
+                            broker.id === "icicidirect") &&
                           !connection
                             ? () => openBrokerAuth(broker)
                             : undefined
@@ -2090,7 +3069,9 @@ export function BrokerConnectModal({
                           (broker.id === "angelone" ||
                             broker.id === "groww" ||
                             broker.id === "dhan" ||
-                            broker.id === "zerodha") &&
+                            broker.id === "zerodha" ||
+                            broker.id === "upstox" ||
+                            broker.id === "icicidirect") &&
                           !connection
                             ? "cursor-pointer"
                             : ""

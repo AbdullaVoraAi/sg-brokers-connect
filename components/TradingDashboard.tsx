@@ -9,6 +9,8 @@ import type {
 } from "@/lib/angelone";
 import type { DhanFundLimit, DhanProfile } from "@/lib/dhan";
 import type { GrowwMarginDetail, GrowwUserDetail } from "@/lib/groww";
+import type { IciciCustomerDetails, IciciFunds } from "@/lib/icicidirect";
+import type { UpstoxFunds, UpstoxProfile } from "@/lib/upstox";
 import type { KiteMargins, KiteProfile } from "@/lib/zerodha";
 import { BROKERS_CATALOG } from "@/lib/market-data";
 import type {
@@ -46,6 +48,16 @@ export interface BrokerModalSnapshot {
     meta?: BrokerSavedMeta;
     profile?: KiteProfile | null;
     margins?: KiteMargins | null;
+  };
+  upstox?: {
+    meta?: BrokerSavedMeta;
+    profile?: UpstoxProfile | null;
+    funds?: UpstoxFunds | null;
+  };
+  icicidirect?: {
+    meta?: BrokerSavedMeta;
+    profile?: IciciCustomerDetails | null;
+    funds?: IciciFunds | null;
   };
 }
 
@@ -93,6 +105,17 @@ export function TradingDashboard() {
   );
   const [zerodhaOrders, setZerodhaOrders] = useState<MarketOrder[]>([]);
   const [zerodhaError, setZerodhaError] = useState<string | null>(null);
+
+  const [upstoxProfile, setUpstoxProfile] = useState<UpstoxProfile | null>(
+    null,
+  );
+  const [upstoxFunds, setUpstoxFunds] = useState<UpstoxFunds | null>(null);
+  const [upstoxOrders, setUpstoxOrders] = useState<MarketOrder[]>([]);
+
+  const [iciciProfile, setIciciProfile] =
+    useState<IciciCustomerDetails | null>(null);
+  const [iciciFunds, setIciciFunds] = useState<IciciFunds | null>(null);
+  const [iciciOrders, setIciciOrders] = useState<MarketOrder[]>([]);
 
   const [selectedBrokerFilter, setSelectedBrokerFilter] = useState<
     BrokerId | "ALL"
@@ -249,6 +272,58 @@ export function TradingDashboard() {
           // Ignore transient network error
         }
       }
+
+      const upstoxMeta = serverSaved.upstox;
+      if (upstoxMeta?.hasAccessToken) {
+        try {
+          const [uProfileRes, uOrdersRes] = await Promise.all([
+            fetch("/api/brokers/upstox/profile", { cache: "no-store" }),
+            fetch("/api/brokers/upstox/orders", { cache: "no-store" }),
+          ]);
+          if (uProfileRes.ok) {
+            const uData = (await uProfileRes.json()) as {
+              profile?: UpstoxProfile;
+              funds?: UpstoxFunds | null;
+            };
+            setUpstoxProfile(uData.profile ?? null);
+            setUpstoxFunds(uData.funds ?? null);
+          }
+          if (uOrdersRes.ok) {
+            const oData = (await uOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setUpstoxOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const iciciMeta = serverSaved.icicidirect;
+      if (iciciMeta?.hasAccessToken) {
+        try {
+          const [iRes, iOrdersRes] = await Promise.all([
+            fetch("/api/brokers/icicidirect/profile", { cache: "no-store" }),
+            fetch("/api/brokers/icicidirect/orders", { cache: "no-store" }),
+          ]);
+          if (iRes.ok) {
+            const iData = (await iRes.json()) as {
+              profile?: IciciCustomerDetails;
+              funds?: IciciFunds | null;
+            };
+            if (iData.profile) setIciciProfile(iData.profile);
+            setIciciFunds(iData.funds ?? null);
+          }
+          if (iOrdersRes.ok) {
+            const oData = (await iOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setIciciOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -358,6 +433,44 @@ export function TradingDashboard() {
       };
       if (!res.ok || !data.order) {
         throw new Error(data.error ?? "Zerodha order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "upstox") {
+      const res = await fetch("/api/brokers/upstox/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Upstox order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "icicidirect") {
+      const res = await fetch("/api/brokers/icicidirect/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "ICICI Direct order placement failed.");
       }
 
       setOrders((prev) => [data.order!, ...prev]);
@@ -537,6 +650,38 @@ export function TradingDashboard() {
       return;
     }
 
+    if (brokerId === "upstox") {
+      const res = await fetch("/api/brokers/upstox/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: credentials?.apiKey,
+          totpSecret: credentials?.totpSecret,
+          pin: credentials?.password,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        profile?: UpstoxProfile | null;
+        funds?: UpstoxFunds | null;
+        connectedBrokers?: ConnectedBroker[];
+        savedBrokers?: Partial<Record<BrokerId, BrokerSavedMeta>>;
+        activeBrokerId?: BrokerId | null;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        throw new Error(data.error ?? "Upstox TOTP login failed.");
+      }
+
+      setUpstoxProfile(data.profile ?? null);
+      setUpstoxFunds(data.funds ?? null);
+      setConnectedBrokers(data.connectedBrokers ?? []);
+      if (data.savedBrokers) setSavedBrokers(data.savedBrokers);
+      setActiveBrokerId(data.activeBrokerId ?? "upstox");
+      return;
+    }
+
     if (brokerId === "angelone") {
       const res = await fetch("/api/brokers/angelone/login", {
         method: "POST",
@@ -673,6 +818,14 @@ export function TradingDashboard() {
       setZerodhaMargins(null);
       setZerodhaOrders([]);
       setZerodhaError(null);
+    } else if (brokerId === "upstox") {
+      setUpstoxProfile(null);
+      setUpstoxFunds(null);
+      setUpstoxOrders([]);
+    } else if (brokerId === "icicidirect") {
+      setIciciProfile(null);
+      setIciciFunds(null);
+      setIciciOrders([]);
     }
     setConnectedBrokers(data.connectedBrokers ?? []);
     if (data.savedBrokers) setSavedBrokers(data.savedBrokers);
@@ -715,6 +868,16 @@ export function TradingDashboard() {
       seen.add(o.id);
       combined.push(o);
     }
+    for (const o of upstoxOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of iciciOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
     for (const o of orders) {
       if (o.brokerId === "angelone" && o.id.startsWith("SG-")) continue;
       if (seen.has(o.id)) continue;
@@ -722,7 +885,7 @@ export function TradingDashboard() {
       combined.push(o);
     }
     return combined;
-  }, [angelOrders, zerodhaOrders, orders]);
+  }, [angelOrders, zerodhaOrders, upstoxOrders, iciciOrders, orders]);
 
   const connectedAccountSummaries: ConnectedAccountSummary[] = useMemo(() => {
     return connectedBrokers.map((conn) => {
@@ -744,6 +907,16 @@ export function TradingDashboard() {
           zerodhaMargins?.equity?.net;
         balance =
           typeof cash === "number" && Number.isFinite(cash) ? cash : null;
+      } else if (conn.brokerId === "upstox") {
+        const cash = upstoxFunds?.equity?.available_margin;
+        balance =
+          typeof cash === "number" && Number.isFinite(cash) ? cash : null;
+      } else if (conn.brokerId === "icicidirect") {
+        const rawBal =
+          iciciFunds?.unallocated_balance ?? iciciFunds?.total_bank_balance;
+        const parsed =
+          rawBal !== undefined && rawBal !== "" ? Number(rawBal) : null;
+        balance = parsed !== null && Number.isFinite(parsed) ? parsed : null;
       } else if (conn.brokerId === "angelone") {
         const rawBal = angelFunds?.availablecash ?? angelFunds?.net;
         const parsed =
@@ -761,13 +934,21 @@ export function TradingDashboard() {
               ? (dhanClientUcc ?? conn.clientId)
               : conn.brokerId === "zerodha"
                 ? (zerodhaProfile?.user_id ?? conn.clientId)
-                : (angelProfile?.clientcode ?? conn.clientId),
+                : conn.brokerId === "upstox"
+                  ? (upstoxProfile?.user_id ?? conn.clientId)
+                  : conn.brokerId === "icicidirect"
+                    ? (iciciProfile?.idirect_userid ?? conn.clientId)
+                    : (angelProfile?.clientcode ?? conn.clientId),
         accountName:
           conn.brokerId === "dhan"
             ? dhanClientName
             : conn.brokerId === "zerodha"
               ? zerodhaProfile?.user_name
-              : angelProfile?.name,
+              : conn.brokerId === "upstox"
+                ? upstoxProfile?.user_name
+                : conn.brokerId === "icicidirect"
+                  ? iciciProfile?.idirect_user_name
+                  : angelProfile?.name,
         balance,
         isActive: conn.brokerId === activeBrokerId,
       };
@@ -785,6 +966,10 @@ export function TradingDashboard() {
     dhanFundLimit,
     zerodhaProfile,
     zerodhaMargins,
+    upstoxProfile,
+    upstoxFunds,
+    iciciProfile,
+    iciciFunds,
   ]);
 
   const modalSnapshot: BrokerModalSnapshot = useMemo(
@@ -811,6 +996,16 @@ export function TradingDashboard() {
         profile: zerodhaProfile,
         margins: zerodhaMargins,
       },
+      upstox: {
+        meta: savedBrokers.upstox,
+        profile: upstoxProfile,
+        funds: upstoxFunds,
+      },
+      icicidirect: {
+        meta: savedBrokers.icicidirect,
+        profile: iciciProfile,
+        funds: iciciFunds,
+      },
     }),
     [
       savedBrokers,
@@ -824,6 +1019,10 @@ export function TradingDashboard() {
       dhanFundLimit,
       zerodhaProfile,
       zerodhaMargins,
+      upstoxProfile,
+      upstoxFunds,
+      iciciProfile,
+      iciciFunds,
     ],
   );
 
@@ -938,6 +1137,7 @@ export function TradingDashboard() {
           onRefreshAngelOne={handleRefreshAngelOne}
           onActivate={handleActivateBroker}
           onDisconnect={handleDisconnectBroker}
+          onReload={() => void loadDashboard()}
         />
       )}
     </div>

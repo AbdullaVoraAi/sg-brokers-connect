@@ -40,7 +40,9 @@ function isRowConnected(
   if (
     brokerId === "groww" ||
     brokerId === "dhan" ||
-    brokerId === "zerodha"
+    brokerId === "zerodha" ||
+    brokerId === "upstox" ||
+    brokerId === "icicidirect"
   ) {
     return Boolean(creds.accessToken);
   }
