@@ -135,6 +135,10 @@ export interface BrokerSavedMeta {
   expiry?: string;
   sessionActive?: boolean;
   connectedAt?: string;
+  mobileNumber?: string;
+  baseUrl?: string;
+  userId?: string;
+  redirectUri?: string;
 }
 
 export interface BrokerCredentialsJson {
@@ -152,6 +156,11 @@ export interface BrokerCredentialsJson {
   feedToken?: string;
   state?: string;
   connectedAt?: string;
+  mobileNumber?: string;
+  sid?: string;
+  baseUrl?: string;
+  userId?: string;
+  redirectUri?: string;
 }
 
 export interface BrokerCredentialsInput {

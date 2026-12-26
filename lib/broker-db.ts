@@ -42,7 +42,13 @@ function isRowConnected(
     brokerId === "dhan" ||
     brokerId === "zerodha" ||
     brokerId === "upstox" ||
-    brokerId === "icicidirect"
+    brokerId === "icicidirect" ||
+    brokerId === "hdfcsky" ||
+    brokerId === "kotakneo" ||
+    brokerId === "5paisa" ||
+    brokerId === "fyers" ||
+    brokerId === "motilal" ||
+    brokerId === "aliceblue"
   ) {
     return Boolean(creds.accessToken);
   }
@@ -67,6 +73,10 @@ function toSavedMeta(row: BrokerConnectionRow): BrokerSavedMeta {
     expiry: creds.expiry,
     sessionActive: creds.isActive,
     connectedAt: creds.connectedAt,
+    mobileNumber: creds.mobileNumber,
+    baseUrl: creds.baseUrl,
+    userId: creds.userId,
+    redirectUri: creds.redirectUri,
   };
 }
 

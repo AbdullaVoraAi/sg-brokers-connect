@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AliceLimits, AliceProfile } from "@/lib/aliceblue";
 import type {
   AngelOrderBookItem,
   AngelProfile,
@@ -8,8 +9,20 @@ import type {
   AngelTradeBookItem,
 } from "@/lib/angelone";
 import type { DhanFundLimit, DhanProfile } from "@/lib/dhan";
+import type { FivePaisaMarginResponse } from "@/lib/fivepaisa";
+import {
+  extractFyersAvailableBalance,
+  type FyersFundsResponse,
+  type FyersProfile,
+} from "@/lib/fyers";
 import type { GrowwMarginDetail, GrowwUserDetail } from "@/lib/groww";
 import type { IciciCustomerDetails, IciciFunds } from "@/lib/icicidirect";
+import type { KotakLimits } from "@/lib/kotakneo";
+import {
+  extractMotilalAvailableBalance,
+  type MotilalMarginSummaryItem,
+  type MotilalProfile,
+} from "@/lib/motilal";
 import type { UpstoxFunds, UpstoxProfile } from "@/lib/upstox";
 import type { KiteMargins, KiteProfile } from "@/lib/zerodha";
 import { BROKERS_CATALOG } from "@/lib/market-data";
@@ -59,6 +72,32 @@ export interface BrokerModalSnapshot {
     profile?: IciciCustomerDetails | null;
     funds?: IciciFunds | null;
   };
+  hdfcsky?: {
+    meta?: BrokerSavedMeta;
+  };
+  kotakneo?: {
+    meta?: BrokerSavedMeta;
+    limits?: KotakLimits | null;
+  };
+  "5paisa"?: {
+    meta?: BrokerSavedMeta;
+    margin?: FivePaisaMarginResponse | null;
+  };
+  fyers?: {
+    meta?: BrokerSavedMeta;
+    profile?: FyersProfile | null;
+    funds?: FyersFundsResponse | null;
+  };
+  motilal?: {
+    meta?: BrokerSavedMeta;
+    profile?: MotilalProfile | null;
+    margins?: MotilalMarginSummaryItem[] | null;
+  };
+  aliceblue?: {
+    meta?: BrokerSavedMeta;
+    profile?: AliceProfile | null;
+    limits?: AliceLimits | null;
+  };
 }
 
 export function TradingDashboard() {
@@ -81,8 +120,24 @@ export function TradingDashboard() {
   const [angelOrders, setAngelOrders] = useState<MarketOrder[]>([]);
   const [angelTrades, setAngelTrades] = useState<AngelTradeBookItem[]>([]);
   const [syncingAngelOrders, setSyncingAngelOrders] = useState(false);
-  const [angelSessionError, setAngelSessionError] = useState<string | null>(
-    null,
+  const [sessionErrors, setSessionErrors] = useState<
+    Partial<Record<BrokerId, string>>
+  >({});
+
+  const setSessionError = useCallback(
+    (brokerId: BrokerId, message: string | null) => {
+      setSessionErrors((prev) => {
+        if (message === null) {
+          if (!(brokerId in prev)) return prev;
+          const next = { ...prev };
+          delete next[brokerId];
+          return next;
+        }
+        if (prev[brokerId] === message) return prev;
+        return { ...prev, [brokerId]: message };
+      });
+    },
+    [],
   );
 
   const [growwUser, setGrowwUser] = useState<GrowwUserDetail | null>(null);
@@ -104,7 +159,6 @@ export function TradingDashboard() {
     null,
   );
   const [zerodhaOrders, setZerodhaOrders] = useState<MarketOrder[]>([]);
-  const [zerodhaError, setZerodhaError] = useState<string | null>(null);
 
   const [upstoxProfile, setUpstoxProfile] = useState<UpstoxProfile | null>(
     null,
@@ -116,6 +170,28 @@ export function TradingDashboard() {
     useState<IciciCustomerDetails | null>(null);
   const [iciciFunds, setIciciFunds] = useState<IciciFunds | null>(null);
   const [iciciOrders, setIciciOrders] = useState<MarketOrder[]>([]);
+  const [hdfcOrders, setHdfcOrders] = useState<MarketOrder[]>([]);
+  const [kotakLimits, setKotakLimits] = useState<KotakLimits | null>(null);
+  const [kotakOrders, setKotakOrders] = useState<MarketOrder[]>([]);
+  const [fivePaisaMargin, setFivePaisaMargin] =
+    useState<FivePaisaMarginResponse | null>(null);
+  const [fivePaisaOrders, setFivePaisaOrders] = useState<MarketOrder[]>([]);
+
+  const [fyersProfile, setFyersProfile] = useState<FyersProfile | null>(null);
+  const [fyersFunds, setFyersFunds] = useState<FyersFundsResponse | null>(null);
+  const [fyersOrders, setFyersOrders] = useState<MarketOrder[]>([]);
+
+  const [motilalProfile, setMotilalProfile] = useState<MotilalProfile | null>(
+    null,
+  );
+  const [motilalMargins, setMotilalMargins] = useState<
+    MotilalMarginSummaryItem[] | null
+  >(null);
+  const [motilalOrders, setMotilalOrders] = useState<MarketOrder[]>([]);
+
+  const [aliceProfile, setAliceProfile] = useState<AliceProfile | null>(null);
+  const [aliceLimits, setAliceLimits] = useState<AliceLimits | null>(null);
+  const [aliceOrders, setAliceOrders] = useState<MarketOrder[]>([]);
 
   const [selectedBrokerFilter, setSelectedBrokerFilter] = useState<
     BrokerId | "ALL"
@@ -178,7 +254,7 @@ export function TradingDashboard() {
             cache: "no-store",
           });
           if (profileRes.ok) {
-            setAngelSessionError(null);
+            setSessionError("angelone", null);
             const pData = (await profileRes.json()) as {
               profile?: AngelProfile;
               funds?: AngelRmsFunds | null;
@@ -190,7 +266,8 @@ export function TradingDashboard() {
             const errBody = (await profileRes.json().catch(() => ({}))) as {
               error?: string;
             };
-            setAngelSessionError(
+            setSessionError(
+              "angelone",
               errBody.error ||
                 "Angel One daily session expired. Please re-login.",
             );
@@ -207,12 +284,21 @@ export function TradingDashboard() {
             cache: "no-store",
           });
           if (growwProfileRes.ok) {
+            setSessionError("groww", null);
             const gData = (await growwProfileRes.json()) as {
               userDetail?: GrowwUserDetail;
               margins?: GrowwMarginDetail;
             };
             setGrowwUser(gData.userDetail ?? null);
             setGrowwMargins(gData.margins ?? null);
+          } else if (growwProfileRes.status === 401) {
+            const errBody = (await growwProfileRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "groww",
+              errBody.error || "Groww session expired. Please re-login.",
+            );
           }
         } catch {
           // Ignore transient network error
@@ -226,12 +312,21 @@ export function TradingDashboard() {
             cache: "no-store",
           });
           if (dhanProfileRes.ok) {
+            setSessionError("dhan", null);
             const dData = (await dhanProfileRes.json()) as {
               profile?: DhanProfile;
               fundLimit?: DhanFundLimit;
             };
             setDhanProfile(dData.profile ?? null);
             setDhanFundLimit(dData.fundLimit ?? null);
+          } else if (dhanProfileRes.status === 401) {
+            const errBody = (await dhanProfileRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "dhan",
+              errBody.error || "Dhan session expired. Please re-login.",
+            );
           }
         } catch {
           // Ignore transient network error
@@ -246,7 +341,7 @@ export function TradingDashboard() {
             fetch("/api/brokers/zerodha/orders", { cache: "no-store" }),
           ]);
           if (zProfileRes.ok) {
-            setZerodhaError(null);
+            setSessionError("zerodha", null);
             const zData = (await zProfileRes.json()) as {
               profile?: KiteProfile;
               margins?: KiteMargins | null;
@@ -257,7 +352,8 @@ export function TradingDashboard() {
             const errBody = (await zProfileRes.json().catch(() => ({}))) as {
               error?: string;
             };
-            setZerodhaError(
+            setSessionError(
+              "zerodha",
               errBody.error ||
                 "Zerodha daily session expired. Please login with Kite again.",
             );
@@ -281,12 +377,21 @@ export function TradingDashboard() {
             fetch("/api/brokers/upstox/orders", { cache: "no-store" }),
           ]);
           if (uProfileRes.ok) {
+            setSessionError("upstox", null);
             const uData = (await uProfileRes.json()) as {
               profile?: UpstoxProfile;
               funds?: UpstoxFunds | null;
             };
             setUpstoxProfile(uData.profile ?? null);
             setUpstoxFunds(uData.funds ?? null);
+          } else if (uProfileRes.status === 401) {
+            const errBody = (await uProfileRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "upstox",
+              errBody.error || "Upstox session expired. Please re-login.",
+            );
           }
           if (uOrdersRes.ok) {
             const oData = (await uOrdersRes.json()) as {
@@ -307,12 +412,22 @@ export function TradingDashboard() {
             fetch("/api/brokers/icicidirect/orders", { cache: "no-store" }),
           ]);
           if (iRes.ok) {
+            setSessionError("icicidirect", null);
             const iData = (await iRes.json()) as {
               profile?: IciciCustomerDetails;
               funds?: IciciFunds | null;
             };
             if (iData.profile) setIciciProfile(iData.profile);
             setIciciFunds(iData.funds ?? null);
+          } else if (iRes.status === 401) {
+            const errBody = (await iRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "icicidirect",
+              errBody.error ||
+                "ICICI Direct session expired. Please re-login.",
+            );
           }
           if (iOrdersRes.ok) {
             const oData = (await iOrdersRes.json()) as {
@@ -324,28 +439,251 @@ export function TradingDashboard() {
           // Ignore transient network error
         }
       }
+
+      const hdfcMeta = serverSaved.hdfcsky;
+      if (hdfcMeta?.hasAccessToken) {
+        try {
+          const hOrdersRes = await fetch("/api/brokers/hdfcsky/orders", {
+            cache: "no-store",
+          });
+          if (hOrdersRes.ok) {
+            setSessionError("hdfcsky", null);
+            const oData = (await hOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setHdfcOrders(oData.orders ?? []);
+          } else if (hOrdersRes.status === 401) {
+            const errBody = (await hOrdersRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "hdfcsky",
+              errBody.error || "HDFC Sky session expired. Please re-login.",
+            );
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const kotakMeta = serverSaved.kotakneo;
+      if (kotakMeta?.hasAccessToken) {
+        try {
+          const [kLimitsRes, kOrdersRes] = await Promise.all([
+            fetch("/api/brokers/kotakneo/limits", { cache: "no-store" }),
+            fetch("/api/brokers/kotakneo/orders", { cache: "no-store" }),
+          ]);
+          if (kLimitsRes.ok) {
+            setSessionError("kotakneo", null);
+            const lData = (await kLimitsRes.json()) as {
+              limits?: KotakLimits | null;
+            };
+            setKotakLimits(lData.limits ?? null);
+          } else if (kLimitsRes.status === 401) {
+            const errBody = (await kLimitsRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "kotakneo",
+              errBody.error || "Kotak Neo session expired. Please re-login.",
+            );
+          }
+          if (kOrdersRes.ok) {
+            const oData = (await kOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setKotakOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const fivePaisaMeta = serverSaved["5paisa"];
+      if (fivePaisaMeta?.hasAccessToken) {
+        try {
+          const [fpRes, fpOrdersRes] = await Promise.all([
+            fetch("/api/brokers/5paisa/profile", { cache: "no-store" }),
+            fetch("/api/brokers/5paisa/orders", { cache: "no-store" }),
+          ]);
+          if (fpRes.ok) {
+            setSessionError("5paisa", null);
+            const fpData = (await fpRes.json()) as {
+              margin?: FivePaisaMarginResponse | null;
+            };
+            setFivePaisaMargin(fpData.margin ?? null);
+          } else if (fpRes.status === 401) {
+            const errBody = (await fpRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "5paisa",
+              errBody.error || "5paisa session expired. Please re-login.",
+            );
+          }
+          if (fpOrdersRes.ok) {
+            const oData = (await fpOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setFivePaisaOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const fyersMeta = serverSaved.fyers;
+      if (fyersMeta?.hasAccessToken) {
+        try {
+          const [fyRes, fyOrdersRes] = await Promise.all([
+            fetch("/api/brokers/fyers/profile", { cache: "no-store" }),
+            fetch("/api/brokers/fyers/orders", { cache: "no-store" }),
+          ]);
+          if (fyRes.ok) {
+            setSessionError("fyers", null);
+            const fyData = (await fyRes.json()) as {
+              profile?: FyersProfile;
+              funds?: FyersFundsResponse | null;
+            };
+            setFyersProfile(fyData.profile ?? null);
+            setFyersFunds(fyData.funds ?? null);
+          } else if (fyRes.status === 401) {
+            const errBody = (await fyRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "fyers",
+              errBody.error ||
+                "Fyers daily session expired. Please login again.",
+            );
+          }
+          if (fyOrdersRes.ok) {
+            const oData = (await fyOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setFyersOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const motilalMeta = serverSaved.motilal;
+      if (motilalMeta?.hasAccessToken) {
+        try {
+          const [mRes, mOrdersRes] = await Promise.all([
+            fetch("/api/brokers/motilal/profile", { cache: "no-store" }),
+            fetch("/api/brokers/motilal/orders", { cache: "no-store" }),
+          ]);
+          if (mRes.ok) {
+            setSessionError("motilal", null);
+            const mData = (await mRes.json()) as {
+              profile?: MotilalProfile | null;
+              margins?: MotilalMarginSummaryItem[] | null;
+            };
+            setMotilalProfile(mData.profile ?? null);
+            setMotilalMargins(mData.margins ?? null);
+          } else if (mRes.status === 401) {
+            const errBody = (await mRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "motilal",
+              errBody.error ||
+                "Motilal Oswal session expired. Please re-login.",
+            );
+          }
+          if (mOrdersRes.ok) {
+            const oData = (await mOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setMotilalOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
+
+      const aliceMeta = serverSaved.aliceblue;
+      if (aliceMeta?.hasAccessToken) {
+        try {
+          const [abRes, abOrdersRes] = await Promise.all([
+            fetch("/api/brokers/aliceblue/profile", { cache: "no-store" }),
+            fetch("/api/brokers/aliceblue/orders", { cache: "no-store" }),
+          ]);
+          if (abRes.ok) {
+            setSessionError("aliceblue", null);
+            const abData = (await abRes.json()) as {
+              profile?: AliceProfile | null;
+              limits?: AliceLimits | null;
+            };
+            setAliceProfile(abData.profile ?? null);
+            setAliceLimits(abData.limits ?? null);
+          } else if (abRes.status === 401) {
+            const abData = (await abRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setSessionError(
+              "aliceblue",
+              abData.error ??
+                "Alice Blue session expired. Please login again.",
+            );
+          }
+          if (abOrdersRes.ok) {
+            const oData = (await abOrdersRes.json()) as {
+              orders?: MarketOrder[];
+            };
+            setAliceOrders(oData.orders ?? []);
+          }
+        } catch {
+          // Ignore transient network error
+        }
+      }
     } finally {
       setLoading(false);
     }
-  }, [syncAngelOrdersAndTrades]);
+  }, [syncAngelOrdersAndTrades, setSessionError]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const zErr = params.get("zerodha_error");
     const zOk = params.get("zerodha");
+    const fErr = params.get("fyers_error");
+    const fOk = params.get("fyers");
+    const abErr = params.get("aliceblue_error");
+    const abOk = params.get("aliceblue");
+    let changed = false;
     if (zErr) {
-      setZerodhaError(zErr);
+      setSessionError("zerodha", zErr);
       setBrokerModalOpen(true);
       params.delete("zerodha_error");
-      const next = params.toString();
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${next ? `?${next}` : ""}`,
-      );
+      changed = true;
     } else if (zOk === "connected") {
-      setZerodhaError(null);
+      setSessionError("zerodha", null);
       params.delete("zerodha");
+      changed = true;
+    }
+    if (fErr) {
+      setSessionError("fyers", fErr);
+      setBrokerModalOpen(true);
+      params.delete("fyers_error");
+      changed = true;
+    } else if (fOk === "connected") {
+      setSessionError("fyers", null);
+      params.delete("fyers");
+      changed = true;
+    }
+    if (abErr) {
+      setSessionError("aliceblue", abErr);
+      setBrokerModalOpen(true);
+      params.delete("aliceblue_error");
+      changed = true;
+    } else if (abOk === "connected") {
+      setSessionError("aliceblue", null);
+      params.delete("aliceblue");
+      changed = true;
+    }
+    if (changed) {
       const next = params.toString();
       window.history.replaceState(
         {},
@@ -354,7 +692,7 @@ export function TradingDashboard() {
       );
     }
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, setSessionError]);
 
   const activeBroker = useMemo(
     () => catalog.find((b) => b.id === activeBrokerId),
@@ -471,6 +809,120 @@ export function TradingDashboard() {
       };
       if (!res.ok || !data.order) {
         throw new Error(data.error ?? "ICICI Direct order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "hdfcsky") {
+      const res = await fetch("/api/brokers/hdfcsky/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "HDFC Sky order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "kotakneo") {
+      const res = await fetch("/api/brokers/kotakneo/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Kotak Neo order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "5paisa") {
+      const res = await fetch("/api/brokers/5paisa/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "5paisa order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "fyers") {
+      const res = await fetch("/api/brokers/fyers/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Fyers order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "motilal") {
+      const res = await fetch("/api/brokers/motilal/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Motilal Oswal order placement failed.");
+      }
+
+      setOrders((prev) => [data.order!, ...prev]);
+      return;
+    }
+
+    if (input.brokerId === "aliceblue") {
+      const res = await fetch("/api/brokers/aliceblue/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const data = (await res.json()) as {
+        order?: MarketOrder;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Alice Blue order placement failed.");
       }
 
       setOrders((prev) => [data.order!, ...prev]);
@@ -712,7 +1164,7 @@ export function TradingDashboard() {
       setConnectedBrokers(data.connectedBrokers ?? []);
       if (data.savedBrokers) setSavedBrokers(data.savedBrokers);
       setActiveBrokerId(data.activeBrokerId ?? "angelone");
-      setAngelSessionError(null);
+      setSessionError("angelone", null);
       void syncAngelOrdersAndTrades();
       return;
     }
@@ -762,7 +1214,7 @@ export function TradingDashboard() {
 
     setAngelProfile(data.profile);
     if (data.funds !== undefined) setAngelFunds(data.funds);
-    setAngelSessionError(null);
+    setSessionError("angelone", null);
   };
 
   const handleActivateBroker = async (brokerId: BrokerId) => {
@@ -799,12 +1251,12 @@ export function TradingDashboard() {
     if (!res.ok) {
       throw new Error(data.error ?? "Failed to disconnect broker.");
     }
+    setSessionError(brokerId, null);
     if (brokerId === "angelone") {
       setAngelProfile(undefined);
       setAngelFunds(null);
       setAngelOrders([]);
       setAngelTrades([]);
-      setAngelSessionError(null);
     } else if (brokerId === "groww") {
       setGrowwUser(null);
       setGrowwMargins(null);
@@ -817,7 +1269,6 @@ export function TradingDashboard() {
       setZerodhaProfile(null);
       setZerodhaMargins(null);
       setZerodhaOrders([]);
-      setZerodhaError(null);
     } else if (brokerId === "upstox") {
       setUpstoxProfile(null);
       setUpstoxFunds(null);
@@ -826,6 +1277,26 @@ export function TradingDashboard() {
       setIciciProfile(null);
       setIciciFunds(null);
       setIciciOrders([]);
+    } else if (brokerId === "hdfcsky") {
+      setHdfcOrders([]);
+    } else if (brokerId === "kotakneo") {
+      setKotakLimits(null);
+      setKotakOrders([]);
+    } else if (brokerId === "5paisa") {
+      setFivePaisaMargin(null);
+      setFivePaisaOrders([]);
+    } else if (brokerId === "fyers") {
+      setFyersProfile(null);
+      setFyersFunds(null);
+      setFyersOrders([]);
+    } else if (brokerId === "motilal") {
+      setMotilalProfile(null);
+      setMotilalMargins(null);
+      setMotilalOrders([]);
+    } else if (brokerId === "aliceblue") {
+      setAliceProfile(null);
+      setAliceLimits(null);
+      setAliceOrders([]);
     }
     setConnectedBrokers(data.connectedBrokers ?? []);
     if (data.savedBrokers) setSavedBrokers(data.savedBrokers);
@@ -878,6 +1349,36 @@ export function TradingDashboard() {
       seen.add(o.id);
       combined.push(o);
     }
+    for (const o of hdfcOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of kotakOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of fivePaisaOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of fyersOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of motilalOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
+    for (const o of aliceOrders) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id);
+      combined.push(o);
+    }
     for (const o of orders) {
       if (o.brokerId === "angelone" && o.id.startsWith("SG-")) continue;
       if (seen.has(o.id)) continue;
@@ -885,7 +1386,7 @@ export function TradingDashboard() {
       combined.push(o);
     }
     return combined;
-  }, [angelOrders, zerodhaOrders, upstoxOrders, iciciOrders, orders]);
+  }, [angelOrders, zerodhaOrders, upstoxOrders, iciciOrders, hdfcOrders, kotakOrders, fivePaisaOrders, fyersOrders, motilalOrders, aliceOrders, orders]);
 
   const connectedAccountSummaries: ConnectedAccountSummary[] = useMemo(() => {
     return connectedBrokers.map((conn) => {
@@ -917,6 +1418,25 @@ export function TradingDashboard() {
         const parsed =
           rawBal !== undefined && rawBal !== "" ? Number(rawBal) : null;
         balance = parsed !== null && Number.isFinite(parsed) ? parsed : null;
+      } else if (conn.brokerId === "kotakneo") {
+        const rawBal = kotakLimits?.Net;
+        const parsed =
+          rawBal !== undefined && rawBal !== "" ? Number(rawBal) : null;
+        balance = parsed !== null && Number.isFinite(parsed) ? parsed : null;
+      } else if (conn.brokerId === "5paisa") {
+        const eq = fivePaisaMargin?.EquityMargin?.[0];
+        const cash =
+          eq?.NetAvailableMargin ?? eq?.AvailableMargin ?? eq?.ClearCash;
+        balance =
+          typeof cash === "number" && Number.isFinite(cash) ? cash : null;
+      } else if (conn.brokerId === "fyers") {
+        balance = extractFyersAvailableBalance(fyersFunds);
+      } else if (conn.brokerId === "motilal") {
+        balance = extractMotilalAvailableBalance(motilalMargins);
+      } else if (conn.brokerId === "aliceblue") {
+        const cash = aliceLimits?.tradingLimit;
+        balance =
+          typeof cash === "number" && Number.isFinite(cash) ? cash : null;
       } else if (conn.brokerId === "angelone") {
         const rawBal = angelFunds?.availablecash ?? angelFunds?.net;
         const parsed =
@@ -938,7 +1458,13 @@ export function TradingDashboard() {
                   ? (upstoxProfile?.user_id ?? conn.clientId)
                   : conn.brokerId === "icicidirect"
                     ? (iciciProfile?.idirect_userid ?? conn.clientId)
-                    : (angelProfile?.clientcode ?? conn.clientId),
+                    : conn.brokerId === "fyers"
+                      ? (fyersProfile?.fy_id ?? conn.clientId)
+                      : conn.brokerId === "motilal"
+                        ? (motilalProfile?.clientcode ?? conn.clientId)
+                        : conn.brokerId === "aliceblue"
+                          ? (aliceProfile?.clientId ?? conn.clientId)
+                          : (angelProfile?.clientcode ?? conn.clientId),
         accountName:
           conn.brokerId === "dhan"
             ? dhanClientName
@@ -948,7 +1474,13 @@ export function TradingDashboard() {
                 ? upstoxProfile?.user_name
                 : conn.brokerId === "icicidirect"
                   ? iciciProfile?.idirect_user_name
-                  : angelProfile?.name,
+                  : conn.brokerId === "fyers"
+                    ? fyersProfile?.name
+                    : conn.brokerId === "motilal"
+                      ? motilalProfile?.name
+                      : conn.brokerId === "aliceblue"
+                        ? aliceProfile?.clientName
+                        : angelProfile?.name,
         balance,
         isActive: conn.brokerId === activeBrokerId,
       };
@@ -970,6 +1502,14 @@ export function TradingDashboard() {
     upstoxFunds,
     iciciProfile,
     iciciFunds,
+    kotakLimits,
+    fivePaisaMargin,
+    fyersProfile,
+    fyersFunds,
+    motilalProfile,
+    motilalMargins,
+    aliceProfile,
+    aliceLimits,
   ]);
 
   const modalSnapshot: BrokerModalSnapshot = useMemo(
@@ -1006,6 +1546,32 @@ export function TradingDashboard() {
         profile: iciciProfile,
         funds: iciciFunds,
       },
+      hdfcsky: {
+        meta: savedBrokers.hdfcsky,
+      },
+      kotakneo: {
+        meta: savedBrokers.kotakneo,
+        limits: kotakLimits,
+      },
+      "5paisa": {
+        meta: savedBrokers["5paisa"],
+        margin: fivePaisaMargin,
+      },
+      fyers: {
+        meta: savedBrokers.fyers,
+        profile: fyersProfile,
+        funds: fyersFunds,
+      },
+      motilal: {
+        meta: savedBrokers.motilal,
+        profile: motilalProfile,
+        margins: motilalMargins,
+      },
+      aliceblue: {
+        meta: savedBrokers.aliceblue,
+        profile: aliceProfile,
+        limits: aliceLimits,
+      },
     }),
     [
       savedBrokers,
@@ -1023,6 +1589,14 @@ export function TradingDashboard() {
       upstoxFunds,
       iciciProfile,
       iciciFunds,
+      kotakLimits,
+      fivePaisaMargin,
+      fyersProfile,
+      fyersFunds,
+      motilalProfile,
+      motilalMargins,
+      aliceProfile,
+      aliceLimits,
     ],
   );
 
@@ -1036,40 +1610,55 @@ export function TradingDashboard() {
 
       {/* Main Single-Page Workspace */}
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-        {zerodhaError && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <span>
-              <strong className="font-semibold text-amber-100">
-                Zerodha Kite:
-              </strong>{" "}
-              {zerodhaError}
-            </span>
-            <button
-              type="button"
-              onClick={() => setBrokerModalOpen(true)}
-              className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300"
-            >
-              Open Zerodha
-            </button>
-          </div>
-        )}
-        {angelSessionError && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <span>
-              <strong className="font-semibold text-amber-100">
-                Angel One Session Expired:
-              </strong>{" "}
-              {angelSessionError}
-            </span>
-            <button
-              type="button"
-              onClick={() => setBrokerModalOpen(true)}
-              className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300"
-            >
-              Re-login Angel One
-            </button>
-          </div>
-        )}
+        {(() => {
+          const entries = (Object.entries(sessionErrors) as [BrokerId, string][]).filter(
+            ([, msg]) => Boolean(msg),
+          );
+          if (entries.length === 0) return null;
+          return (
+            <div className="mb-4 flex items-center justify-between gap-2 overflow-x-auto rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                <span className="shrink-0 font-semibold text-amber-100">
+                  Session expired ({entries.length}):
+                </span>
+                {entries.length === 1 ? (
+                  <span
+                    className="truncate text-amber-200/90"
+                    title={entries[0][1]}
+                  >
+                    <strong className="font-medium text-amber-100">
+                      {catalog.find((b) => b.id === entries[0][0])?.shortName ??
+                        entries[0][0]}
+                    </strong>{" "}
+                    — {entries[0][1]}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    {entries.map(([id, msg]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setBrokerModalOpen(true)}
+                        title={msg}
+                        className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-100 transition hover:bg-amber-400/20"
+                      >
+                        {catalog.find((b) => b.id === id)?.shortName ?? id} ↻
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBrokerModalOpen(true)}
+                className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-amber-300"
+              >
+                {entries.length === 1 ? "Re-login" : "Manage"}
+              </button>
+            </div>
+          );
+        })()}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">

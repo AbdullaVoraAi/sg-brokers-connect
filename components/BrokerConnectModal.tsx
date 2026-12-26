@@ -114,6 +114,65 @@ export function BrokerConnectModal({
     "steps" | "form" | "session" | "connected"
   >("steps");
   const [iciciApiSession, setIciciApiSession] = useState("");
+  const [hdfcStepsDone, setHdfcStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+  });
+  const [hdfcStage, setHdfcStage] = useState<
+    "steps" | "credentials" | "otp" | "pin" | "connected"
+  >("steps");
+  const [hdfcTokenId, setHdfcTokenId] = useState("");
+  const [hdfcOtpMsg, setHdfcOtpMsg] = useState<string | null>(null);
+  const [hdfcOtp, setHdfcOtp] = useState("");
+  const [hdfcQuestion, setHdfcQuestion] = useState("Please enter your PIN");
+  const [hdfcPin, setHdfcPin] = useState("");
+  const [kotakStepsDone, setKotakStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+    s4: false,
+  });
+  const [kotakStage, setKotakStage] = useState<"steps" | "form" | "connected">(
+    "steps",
+  );
+  const [kotakMobile, setKotakMobile] = useState("");
+  const [fpStepsDone, setFpStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+    s4: false,
+  });
+  const [fpStage, setFpStage] = useState<"steps" | "form" | "connected">(
+    "steps",
+  );
+  const [fpUserId, setFpUserId] = useState("");
+  const [fyersStepsDone, setFyersStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+  });
+  const [fyersStage, setFyersStage] = useState<
+    "steps" | "form" | "connect" | "connected"
+  >("steps");
+  const [fyersRedirectUri, setFyersRedirectUri] = useState("");
+  const [motilalStepsDone, setMotilalStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+  });
+  const [motilalStage, setMotilalStage] = useState<
+    "steps" | "form" | "connected"
+  >("steps");
+  const [motilalTwoFA, setMotilalTwoFA] = useState("");
+  const [aliceStepsDone, setAliceStepsDone] = useState({
+    s1: false,
+    s2: false,
+    s3: false,
+  });
+  const [aliceStage, setAliceStage] = useState<
+    "steps" | "form" | "connect" | "connected"
+  >("steps");
   const [refreshingAngel, setRefreshingAngel] = useState(false);
   const [angelInfoMsg, setAngelInfoMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<BrokerId | null>(null);
@@ -138,6 +197,20 @@ export function BrokerConnectModal({
   const iciciMeta = snapshot.icicidirect?.meta;
   const iciciProfile = snapshot.icicidirect?.profile;
   const iciciFunds = snapshot.icicidirect?.funds;
+  const hdfcMeta = snapshot.hdfcsky?.meta;
+  const kotakMeta = snapshot.kotakneo?.meta;
+  const kotakLimits = snapshot.kotakneo?.limits;
+  const fpMeta = snapshot["5paisa"]?.meta;
+  const fpMargin = snapshot["5paisa"]?.margin;
+  const fyersMeta = snapshot.fyers?.meta;
+  const fyersProfile = snapshot.fyers?.profile;
+  const fyersFunds = snapshot.fyers?.funds;
+  const motilalMeta = snapshot.motilal?.meta;
+  const motilalProfile = snapshot.motilal?.profile;
+  const motilalMargins = snapshot.motilal?.margins;
+  const aliceMeta = snapshot.aliceblue?.meta;
+  const aliceProfile = snapshot.aliceblue?.profile;
+  const aliceLimits = snapshot.aliceblue?.limits;
 
   const connectedMap = useMemo(() => {
     const map = new Map<BrokerId, ConnectedBroker>();
@@ -296,6 +369,170 @@ export function BrokerConnectModal({
           ? "connected"
           : hasSaved
             ? "session"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "hdfcsky") {
+      setClientId(hdfcMeta?.clientId ?? existing?.clientId ?? "");
+      setPassword("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      setHdfcTokenId("");
+      setHdfcOtp("");
+      setHdfcPin("");
+      setHdfcOtpMsg(null);
+      const hasSaved = Boolean(hdfcMeta?.hasApiKey && hdfcMeta?.hasApiSecret);
+      setHdfcStepsDone({
+        s1: hasSaved,
+        s2: hasSaved,
+        s3: hasSaved,
+      });
+      setHdfcStage(
+        hdfcMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "credentials"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "kotakneo") {
+      setClientId(kotakMeta?.clientId ?? existing?.clientId ?? "");
+      setKotakMobile(kotakMeta?.mobileNumber ?? "");
+      setPassword("");
+      setApiKey("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(
+        kotakMeta?.clientId &&
+          kotakMeta?.mobileNumber &&
+          kotakMeta?.hasApiKey &&
+          kotakMeta?.hasTotpSecret,
+      );
+      setKotakStepsDone({
+        s1: Boolean(kotakMeta?.hasApiKey),
+        s2: Boolean(kotakMeta?.hasTotpSecret),
+        s3: Boolean(kotakMeta?.clientId && kotakMeta?.mobileNumber),
+        s4: hasSaved,
+      });
+      setKotakStage(
+        kotakMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "form"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "5paisa") {
+      setClientId(fpMeta?.clientId ?? existing?.clientId ?? "");
+      setFpUserId(fpMeta?.userId ?? "");
+      setPassword("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(
+        fpMeta?.clientId &&
+          fpMeta?.userId &&
+          fpMeta?.hasApiKey &&
+          fpMeta?.hasApiSecret &&
+          fpMeta?.hasTotpSecret,
+      );
+      setFpStepsDone({
+        s1: Boolean(fpMeta?.hasApiKey && fpMeta?.hasApiSecret),
+        s2: Boolean(fpMeta?.hasTotpSecret),
+        s3: Boolean(fpMeta?.clientId),
+        s4: hasSaved,
+      });
+      setFpStage(
+        fpMeta?.hasAccessToken ? "connected" : hasSaved ? "form" : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "aliceblue") {
+      setClientId(aliceMeta?.clientId ?? existing?.clientId ?? "");
+      setPassword("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(aliceMeta?.hasApiKey && aliceMeta?.hasApiSecret);
+      setAliceStepsDone({
+        s1: hasSaved,
+        s2: hasSaved,
+        s3: hasSaved,
+      });
+      setAliceStage(
+        aliceMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "connect"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "fyers") {
+      setClientId(fyersMeta?.clientId ?? existing?.clientId ?? "");
+      setFyersRedirectUri(
+        fyersMeta?.redirectUri ??
+          (typeof window !== "undefined"
+            ? `${window.location.origin}/api/brokers/fyers/callback`
+            : "http://localhost:3000/api/brokers/fyers/callback"),
+      );
+      setPassword("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(fyersMeta?.hasApiKey && fyersMeta?.hasApiSecret);
+      setFyersStepsDone({
+        s1: hasSaved,
+        s2: hasSaved,
+        s3: Boolean(fyersMeta?.hasTotpSecret),
+      });
+      setFyersStage(
+        fyersMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "connect"
+            : "steps",
+      );
+      return;
+    }
+
+    if (broker.id === "motilal") {
+      setClientId(motilalMeta?.clientId ?? existing?.clientId ?? "");
+      setPassword("");
+      setMotilalTwoFA("");
+      setApiKey("");
+      setApiSecret("");
+      setTotpSecret("");
+      setTotpCode("");
+      const hasSaved = Boolean(
+        motilalMeta?.clientId &&
+          motilalMeta?.hasApiKey &&
+          motilalMeta?.hasApiSecret &&
+          motilalMeta?.hasTotpSecret,
+      );
+      setMotilalStepsDone({
+        s1: Boolean(motilalMeta?.hasApiKey && motilalMeta?.hasApiSecret),
+        s2: Boolean(motilalMeta?.hasTotpSecret),
+        s3: hasSaved,
+      });
+      setMotilalStage(
+        motilalMeta?.hasAccessToken
+          ? "connected"
+          : hasSaved
+            ? "form"
             : "steps",
       );
       return;
@@ -551,6 +788,388 @@ export function BrokerConnectModal({
     }
   };
 
+  const handleHdfcSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!clientId.trim()) {
+      setErrorMsg("Enter your HDFC Sky Username.");
+      return;
+    }
+    if (!apiKey.trim() && !hdfcMeta?.hasApiKey) {
+      setErrorMsg("Enter your HDFC Sky API Key.");
+      return;
+    }
+    if (!apiSecret.trim() && !hdfcMeta?.hasApiSecret) {
+      setErrorMsg("Enter your HDFC Sky API Secret.");
+      return;
+    }
+    setBusyId("hdfcsky");
+    try {
+      const res = await fetch("/api/brokers/hdfcsky/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_otp",
+          username: clientId.trim(),
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        tokenId?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.tokenId) {
+        throw new Error(data.error ?? "Failed to send HDFC Sky OTP.");
+      }
+      setHdfcTokenId(data.tokenId);
+      setHdfcOtpMsg(
+        data.message || "OTP sent to your registered mobile/email.",
+      );
+      setHdfcOtp("");
+      setHdfcStage("otp");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to send HDFC Sky OTP.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleHdfcResendOtp = async () => {
+    setErrorMsg(null);
+    setBusyId("hdfcsky");
+    try {
+      const res = await fetch("/api/brokers/hdfcsky/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "resend_otp",
+          apiKey: apiKey.trim() || undefined,
+          tokenId: hdfcTokenId,
+        }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to resend OTP.");
+      }
+      setHdfcOtpMsg(
+        data.message || "OTP resent to your registered mobile/email.",
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to resend OTP.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleHdfcVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!hdfcOtp.trim()) {
+      setErrorMsg("Enter the OTP sent to your mobile/email.");
+      return;
+    }
+    setBusyId("hdfcsky");
+    try {
+      const res = await fetch("/api/brokers/hdfcsky/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_otp",
+          apiKey: apiKey.trim() || undefined,
+          tokenId: hdfcTokenId,
+          otp: hdfcOtp.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        question?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Invalid OTP.");
+      }
+      setHdfcQuestion(data.question || "Please enter your PIN");
+      setHdfcPin("");
+      setHdfcStage("pin");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Invalid OTP.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleHdfcVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!hdfcPin.trim()) {
+      setErrorMsg("Enter your HDFC Sky security PIN.");
+      return;
+    }
+    setBusyId("hdfcsky");
+    try {
+      const res = await fetch("/api/brokers/hdfcsky/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_pin",
+          username: clientId.trim(),
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+          tokenId: hdfcTokenId,
+          answer: hdfcPin.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "PIN verification failed.");
+      }
+      setHdfcPin("");
+      setHdfcOtp("");
+      setHdfcStage("connected");
+      onReload?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "PIN verification failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleKotakConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!clientId.trim() && !kotakMeta?.clientId) {
+      setErrorMsg("Enter your Kotak Neo UCC (Client Code).");
+      return;
+    }
+    if (!kotakMobile.trim() && !kotakMeta?.mobileNumber) {
+      setErrorMsg("Enter your registered mobile number.");
+      return;
+    }
+    if (!apiKey.trim() && !kotakMeta?.hasApiKey) {
+      setErrorMsg("Paste your Kotak Neo API Access Token.");
+      return;
+    }
+    if (!totpSecret.trim() && !kotakMeta?.hasTotpSecret) {
+      setErrorMsg("Paste your Kotak Neo TOTP Secret Key.");
+      return;
+    }
+    if (!password.trim()) {
+      setErrorMsg("Enter your 6-digit Kotak Neo MPIN.");
+      return;
+    }
+    setBusyId("kotakneo");
+    try {
+      const res = await fetch("/api/brokers/kotakneo/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ucc: clientId.trim() || undefined,
+          mobileNumber: kotakMobile.trim() || undefined,
+          apiKey: apiKey.trim() || undefined,
+          totpSecret: totpSecret.trim() || undefined,
+          mpin: password.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Kotak Neo login failed.");
+      }
+      setPassword("");
+      setKotakStage("connected");
+      onReload?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Kotak Neo login failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleFivePaisaConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!clientId.trim() && !fpMeta?.clientId) {
+      setErrorMsg("Enter your 5paisa Client Code.");
+      return;
+    }
+    if (!fpUserId.trim() && !fpMeta?.userId) {
+      setErrorMsg("Enter your 5paisa User ID.");
+      return;
+    }
+    if (!apiKey.trim() && !fpMeta?.hasApiKey) {
+      setErrorMsg("Paste your 5paisa User Key (API Key).");
+      return;
+    }
+    if (!apiSecret.trim() && !fpMeta?.hasApiSecret) {
+      setErrorMsg("Paste your 5paisa Encryption Key (API Secret).");
+      return;
+    }
+    if (!totpSecret.trim() && !fpMeta?.hasTotpSecret) {
+      setErrorMsg("Paste your 5paisa TOTP Secret Key.");
+      return;
+    }
+    if (!password.trim()) {
+      setErrorMsg("Enter your 5paisa PIN (MPIN).");
+      return;
+    }
+    setBusyId("5paisa");
+    try {
+      const res = await fetch("/api/brokers/5paisa/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: clientId.trim() || undefined,
+          userId: fpUserId.trim() || undefined,
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+          totpSecret: totpSecret.trim() || undefined,
+          pin: password.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "5paisa login failed.");
+      }
+      setPassword("");
+      setFpStage("connected");
+      onReload?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "5paisa login failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAliceLogin = async (opts?: {
+    apiKey?: string;
+    apiSecret?: string;
+  }) => {
+    setBusyId("aliceblue");
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/brokers/aliceblue/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: opts?.apiKey,
+          apiSecret: opts?.apiSecret,
+        }),
+      });
+      const data = (await res.json()) as { loginUrl?: string; error?: string };
+      if (!res.ok || !data.loginUrl) {
+        throw new Error(data.error ?? "Failed to initiate Alice Blue login.");
+      }
+      window.location.href = data.loginUrl;
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Failed to initiate Alice Blue login.",
+      );
+      setBusyId(null);
+    }
+  };
+
+  const handleFyersRedirectLogin = async (opts?: {
+    apiKey?: string;
+    apiSecret?: string;
+    redirectUri?: string;
+    totpSecret?: string;
+  }) => {
+    setBusyId("fyers");
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/brokers/fyers/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: opts?.apiKey,
+          apiSecret: opts?.apiSecret,
+          redirectUri: opts?.redirectUri,
+          totpSecret: opts?.totpSecret,
+        }),
+      });
+      const data = (await res.json()) as { loginUrl?: string; error?: string };
+      if (!res.ok || !data.loginUrl) {
+        throw new Error(data.error ?? "Failed to initiate Fyers login.");
+      }
+      window.location.href = data.loginUrl;
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to initiate Fyers login.",
+      );
+      setBusyId(null);
+    }
+  };
+
+  const handleMotilalConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!clientId.trim() && !motilalMeta?.clientId) {
+      setErrorMsg("Enter your Motilal Oswal Login ID (Client Code).");
+      return;
+    }
+    if (!apiKey.trim() && !motilalMeta?.hasApiKey) {
+      setErrorMsg("Paste your Motilal Oswal API Key.");
+      return;
+    }
+    if (!apiSecret.trim() && !motilalMeta?.hasApiSecret) {
+      setErrorMsg("Paste your Motilal Oswal API Secret Key.");
+      return;
+    }
+    if (!totpSecret.trim() && !motilalMeta?.hasTotpSecret) {
+      setErrorMsg("Paste your Motilal Oswal TOTP Secret Key.");
+      return;
+    }
+    if (!password) {
+      setErrorMsg("Enter your Motilal Oswal trading password.");
+      return;
+    }
+    if (!motilalTwoFA.trim()) {
+      setErrorMsg("Enter your PAN or DOB (dd/mm/yyyy) for 2FA.");
+      return;
+    }
+    setBusyId("motilal");
+    try {
+      const res = await fetch("/api/brokers/motilal/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userid: clientId.trim() || undefined,
+          apiKey: apiKey.trim() || undefined,
+          apiSecret: apiSecret.trim() || undefined,
+          totpSecret: totpSecret.trim() || undefined,
+          password,
+          twoFA: motilalTwoFA.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Motilal Oswal login failed.");
+      }
+      setPassword("");
+      setMotilalTwoFA("");
+      setMotilalStage("connected");
+      onReload?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Motilal Oswal login failed.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
@@ -604,7 +1223,13 @@ export function BrokerConnectModal({
                 selectedBroker.id === "dhan" ||
                 selectedBroker.id === "zerodha" ||
                 selectedBroker.id === "upstox" ||
-                selectedBroker.id === "icicidirect"
+                selectedBroker.id === "icicidirect" ||
+                selectedBroker.id === "hdfcsky" ||
+                selectedBroker.id === "kotakneo" ||
+                selectedBroker.id === "5paisa" ||
+                selectedBroker.id === "fyers" ||
+                selectedBroker.id === "motilal" ||
+                selectedBroker.id === "aliceblue"
                   ? "max-w-2xl"
                   : "max-w-lg"
               }`}
@@ -669,7 +1294,51 @@ export function BrokerConnectModal({
                                     : iciciStage === "connected"
                                       ? "Connected via Breeze API"
                                       : "Enter Breeze App Key & Secret"
-                                : selectedBroker.tagline}
+                                : selectedBroker.id === "hdfcsky"
+                                  ? hdfcStage === "steps"
+                                    ? "First-Time Setup Steps (HDFC Sky Open API)"
+                                    : hdfcStage === "otp"
+                                      ? "Enter OTP Sent to Mobile / Email"
+                                      : hdfcStage === "pin"
+                                        ? "Verify 2FA / Security PIN"
+                                        : hdfcStage === "connected"
+                                          ? "HDFC Sky Access Token Active"
+                                          : "Enter Username, API Key & API Secret"
+                                  : selectedBroker.id === "kotakneo"
+                                    ? kotakStage === "steps"
+                                      ? "First-Time Setup Steps (Kotak Neo Trade API)"
+                                      : kotakStage === "connected"
+                                        ? "Trading Session Active (Dynamic Base URL)"
+                                        : "Connect with UCC, Mobile, Token, TOTP & MPIN"
+                                    : selectedBroker.id === "5paisa"
+                                      ? fpStage === "steps"
+                                        ? "First-Time Setup Steps (5paisa Xstream API)"
+                                        : fpStage === "connected"
+                                          ? "5paisa Access Token Active"
+                                          : "Connect with User Key, Encryption Key, TOTP & PIN"
+                                      : selectedBroker.id === "fyers"
+                                        ? fyersStage === "steps"
+                                          ? "First-Time Setup Steps (Fyers API v3)"
+                                          : fyersStage === "connect"
+                                            ? "Login via Fyers OAuth Redirect"
+                                            : fyersStage === "connected"
+                                              ? "Connected via Fyers API v3"
+                                              : "Enter Fyers App ID & Secret"
+                                        : selectedBroker.id === "motilal"
+                                          ? motilalStage === "steps"
+                                            ? "First-Time Setup Steps (Motilal Oswal Open API)"
+                                            : motilalStage === "connected"
+                                              ? "Motilal Oswal AuthToken Active"
+                                              : "Connect with API Keys, TOTP, Password & 2FA"
+                                          : selectedBroker.id === "aliceblue"
+                                            ? aliceStage === "steps"
+                                              ? "First-Time Setup Steps (Alice Blue ANT API)"
+                                              : aliceStage === "connect"
+                                                ? "Login via Alice Blue OAuth Redirect"
+                                                : aliceStage === "connected"
+                                                  ? "Connected via Alice Blue ANT API"
+                                                  : "Enter Alice Blue App Code & App Secret"
+                                            : selectedBroker.tagline}
                   </p>
                 </div>
               </div>
@@ -2935,6 +3604,2382 @@ export function BrokerConnectModal({
                     </button>
                   </div>
                 </div>
+              ) : selectedBroker.id === "hdfcsky" && hdfcStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* HDFC Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHdfcStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            hdfcStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {hdfcStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Register on HDFC Sky Developer Portal
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://developer.hdfcsky.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setHdfcStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open developer.hdfcsky.com ↗
+                      </a>
+                    </div>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Sign in with your active HDFC Sky account, complete OTP
+                      verification, and go to{" "}
+                      <span className="text-slate-200">
+                        My Apps → + Create
+                      </span>
+                      .
+                    </p>
+                  </div>
+
+                  {/* HDFC Step 2 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHdfcStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          hdfcStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {hdfcStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 2 — Configure Static IP &amp; Activate App
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Enter your App Name, Redirect URL, mandatory{" "}
+                      <span className="text-slate-200">Primary Static IP</span>,
+                      and select{" "}
+                      <span className="text-slate-200">Trading API</span>. After
+                      creating, activate the app under{" "}
+                      <span className="text-slate-200">My Apps</span>.
+                    </p>
+                  </div>
+
+                  {/* HDFC Step 3 */}
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHdfcStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          hdfcStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                        }`}
+                      >
+                        {hdfcStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-100">
+                        Step 3 — Copy API Key &amp; API Secret
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-amber-200/90">
+                      HDFC Sky uses daily mobile/email OTP + security PIN login
+                      (no TOTP secret key). Static IP can only be changed once
+                      every 7 days.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setHdfcStage("credentials");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "hdfcsky" &&
+                hdfcStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          HDFC Sky Trading Session
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          Username: {hdfcMeta?.clientId || clientId || "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-slate-400">
+                      Access token is active and stored securely in MySQL (
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        broker_connections
+                      </code>
+                      ). Daily re-authentication uses the OTP flow.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("hdfcsky")}
+                      disabled={busyId === "hdfcsky"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setHdfcOtp("");
+                        setHdfcPin("");
+                        setHdfcStage("credentials");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Re-login (OTP)
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "hdfcsky" && hdfcStage === "otp" ? (
+                <form
+                  onSubmit={handleHdfcVerifyOtp}
+                  className="mt-5 space-y-4"
+                >
+                  <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-200">
+                    {hdfcOtpMsg || "OTP sent to your registered mobile/email."}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      OTP Code
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={hdfcOtp}
+                      onChange={(e) =>
+                        setHdfcOtp(e.target.value.replace(/\D/g, ""))
+                      }
+                      placeholder="Enter OTP"
+                      autoFocus
+                      autoComplete="one-time-code"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleHdfcResendOtp()}
+                      disabled={busyId === "hdfcsky"}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:text-white disabled:opacity-50"
+                    >
+                      Resend OTP
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busyId === "hdfcsky"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "hdfcsky" ? "Verifying..." : "Verify OTP →"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "hdfcsky" && hdfcStage === "pin" ? (
+                <form
+                  onSubmit={handleHdfcVerifyPin}
+                  className="mt-5 space-y-4"
+                >
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 px-4 py-3 text-xs text-slate-300">
+                    {hdfcQuestion}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      Security PIN / 2FA Answer
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={hdfcPin}
+                        onChange={(e) => setHdfcPin(e.target.value)}
+                        placeholder="Enter your PIN"
+                        autoFocus
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-sm text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2.5 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setHdfcStage("credentials");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      ← Restart
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busyId === "hdfcsky"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "hdfcsky"
+                        ? "Connecting..."
+                        : "Verify & Connect HDFC Sky"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "hdfcsky" ? (
+                <form
+                  onSubmit={handleHdfcSendOtp}
+                  className="mt-5 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setHdfcStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      HDFC Sky Username
+                    </label>
+                    <input
+                      type="text"
+                      value={clientId}
+                      onChange={(e) => setClientId(e.target.value)}
+                      placeholder="Enter your HDFC Sky Username"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API Key
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          hdfcMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste HDFC Sky API Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API Secret
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          hdfcMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste HDFC Sky API Secret"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("hdfcsky") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("hdfcsky")}
+                        disabled={busyId === "hdfcsky"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "hdfcsky"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "hdfcsky" ? "Sending OTP..." : "Send OTP →"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "kotakneo" && kotakStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* Kotak Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKotakStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          kotakStepsDone.s1
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {kotakStepsDone.s1 ? "✓" : "1"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 1 — Get API Access Token (Consumer Key)
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Open Kotak Neo app/web →{" "}
+                      <span className="text-slate-200">
+                        More → Trade API → API Dashboard
+                      </span>{" "}
+                      (or <span className="text-slate-200">Invest</span>),
+                      create an application, and copy the{" "}
+                      <span className="text-slate-200">API Access Token</span>.
+                    </p>
+                  </div>
+
+                  {/* Kotak Step 2 */}
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKotakStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          kotakStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                        }`}
+                      >
+                        {kotakStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-100">
+                        Step 2 — Register TOTP &amp; Copy Setup Key
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-amber-200/90">
+                      In the API Dashboard, click{" "}
+                      <span className="font-semibold">TOTP Registration</span>,
+                      verify mobile + OTP + UCC, scan the QR code with your
+                      authenticator app, and save the Base32{" "}
+                      <span className="font-semibold">Setup / Secret Key</span>{" "}
+                      shown on screen. Confirm with the 6-digit code.
+                    </p>
+                  </div>
+
+                  {/* Kotak Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKotakStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          kotakStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {kotakStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 3 — Keep Your UCC &amp; 6-Digit MPIN Ready
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Find your 5-character{" "}
+                      <span className="text-slate-200">UCC</span> under Profile,
+                      and keep your trading{" "}
+                      <span className="text-slate-200">6-digit MPIN</span> ready
+                      (MPIN is never stored).
+                    </p>
+                  </div>
+
+                  {/* Kotak Step 4 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKotakStepsDone((s) => ({ ...s, s4: !s.s4 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          kotakStepsDone.s4
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {kotakStepsDone.s4 ? "✓" : "4"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 4 — Static IP Whitelist (Required for Orders)
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Under{" "}
+                      <span className="text-slate-200">
+                        API Dashboard → Add IP
+                      </span>
+                      , whitelist your IPv4 static IP (up to 2 IPs; changeable
+                      once every 7 days).
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setKotakStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "kotakneo" &&
+                kotakStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          Kotak Neo Trading Session
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          UCC: {kotakMeta?.clientId || clientId || "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">Net Balance: </span>
+                        <span className="font-semibold text-emerald-300">
+                          {kotakLimits?.Net !== undefined &&
+                          kotakLimits.Net !== ""
+                            ? `₹${Number(kotakLimits.Net).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Margin Used: </span>
+                        <span>
+                          {kotakLimits?.MarginUsed !== undefined &&
+                          kotakLimits.MarginUsed !== ""
+                            ? `₹${Number(kotakLimits.MarginUsed).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Collateral: </span>
+                        <span>
+                          {kotakLimits?.CollateralValue !== undefined &&
+                          kotakLimits.CollateralValue !== ""
+                            ? `₹${Number(kotakLimits.CollateralValue).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Entity ID: </span>
+                        <span>{kotakLimits?.EntityId || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Mobile: </span>
+                        <span>{kotakMeta?.mobileNumber || "-"}</span>
+                      </div>
+                      <div className="truncate">
+                        <span className="text-slate-500">Base URL: </span>
+                        <span className="text-emerald-300">
+                          {kotakMeta?.baseUrl || "-"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("kotakneo")}
+                      disabled={busyId === "kotakneo"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setPassword("");
+                        setKotakStage("form");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "kotakneo" ? (
+                <form
+                  onSubmit={handleKotakConnect}
+                  className="mt-5 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setKotakStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        UCC (Client Code)
+                      </label>
+                      <input
+                        type="text"
+                        value={clientId}
+                        onChange={(e) => setClientId(e.target.value)}
+                        placeholder="e.g. AB123"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white uppercase outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        Mobile Number
+                      </label>
+                      <input
+                        type="text"
+                        value={kotakMobile}
+                        onChange={(e) => setKotakMobile(e.target.value)}
+                        placeholder="+91XXXXXXXXXX"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API Access Token (Consumer Key)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          kotakMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste plain API Access Token (no Bearer)"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (Base32)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          kotakMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Kotak Neo TOTP Setup Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      6-Digit MPIN (not saved)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter your 6-digit MPIN"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("kotakneo") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("kotakneo")}
+                        disabled={busyId === "kotakneo"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "kotakneo"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "kotakneo"
+                        ? "Connecting Kotak Neo..."
+                        : "Connect Kotak Neo"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "5paisa" && fpStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* 5paisa Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFpStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            fpStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {fpStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Generate API Keys (Xstream Dashboard)
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://login.5paisa.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setFpStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open 5paisa Login ↗
+                      </a>
+                    </div>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Go to{" "}
+                      <span className="text-slate-200">
+                        Profile → Xstream API → Get API Keys
+                      </span>
+                      , create a new app, and copy your{" "}
+                      <span className="text-slate-200">User Key</span>,{" "}
+                      <span className="text-slate-200">User ID</span>, and{" "}
+                      <span className="text-slate-200">Encryption Key</span>.
+                    </p>
+                  </div>
+
+                  {/* 5paisa Step 2 */}
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFpStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          fpStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                        }`}
+                      >
+                        {fpStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-100">
+                        Step 2 — Enable TOTP &amp; Copy Text Key
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-amber-200/90">
+                      In your profile, go to{" "}
+                      <span className="font-semibold">Security Settings</span>{" "}
+                      and enable <span className="font-semibold">TOTP</span>.
+                      Copy the Base32{" "}
+                      <span className="font-semibold">
+                        Text Key (TOTP Secret)
+                      </span>{" "}
+                      shown near the QR code (shown only once), then confirm
+                      with the 6-digit code.
+                    </p>
+                  </div>
+
+                  {/* 5paisa Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFpStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          fpStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {fpStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 3 — Note Your Client Code &amp; PIN
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Find your <span className="text-slate-200">Client Code</span>{" "}
+                      in your 5paisa profile (or use registered Email/Mobile)
+                      and keep your trading{" "}
+                      <span className="text-slate-200">PIN (MPIN)</span> ready
+                      (PIN is never stored).
+                    </p>
+                  </div>
+
+                  {/* 5paisa Step 4 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFpStepsDone((s) => ({ ...s, s4: !s.s4 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          fpStepsDone.s4
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {fpStepsDone.s4 ? "✓" : "4"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 4 — Static IP Whitelist (Required for Orders)
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Add your server&apos;s static IP in the{" "}
+                      <span className="text-slate-200">
+                        Xstream API Dashboard
+                      </span>{" "}
+                      under app/IP settings.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFpStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "5paisa" && fpStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          5paisa Trading Session
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          Client Code: {fpMeta?.clientId || clientId || "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">
+                          Available Margin:{" "}
+                        </span>
+                        <span className="font-semibold text-emerald-300">
+                          {typeof (
+                            fpMargin?.EquityMargin?.[0]?.NetAvailableMargin ??
+                            fpMargin?.EquityMargin?.[0]?.AvailableMargin ??
+                            fpMargin?.EquityMargin?.[0]?.ClearCash
+                          ) === "number"
+                            ? `₹${(
+                                fpMargin?.EquityMargin?.[0]
+                                  ?.NetAvailableMargin ??
+                                fpMargin?.EquityMargin?.[0]?.AvailableMargin ??
+                                fpMargin?.EquityMargin?.[0]?.ClearCash ??
+                                0
+                              ).toLocaleString("en-IN", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">
+                          Margin Utilized:{" "}
+                        </span>
+                        <span>
+                          {typeof fpMargin?.EquityMargin?.[0]
+                            ?.MarginUtilized === "number"
+                            ? `₹${fpMargin.EquityMargin[0].MarginUtilized.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Collateral: </span>
+                        <span>
+                          {typeof fpMargin?.EquityMargin?.[0]?.Collateral ===
+                          "number"
+                            ? `₹${fpMargin.EquityMargin[0].Collateral.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : "-"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">User ID: </span>
+                        <span>{fpMeta?.userId || "-"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("5paisa")}
+                      disabled={busyId === "5paisa"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setPassword("");
+                        setFpStage("form");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "5paisa" ? (
+                <form
+                  onSubmit={handleFivePaisaConnect}
+                  className="mt-5 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFpStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        Client Code / Email / Mobile
+                      </label>
+                      <input
+                        type="text"
+                        value={clientId}
+                        onChange={(e) => setClientId(e.target.value)}
+                        placeholder="e.g. A123456"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        User ID (Xstream)
+                      </label>
+                      <input
+                        type="text"
+                        value={fpUserId}
+                        onChange={(e) => setFpUserId(e.target.value)}
+                        placeholder="Enter Xstream User ID"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      User Key (API Key)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          fpMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Xstream User Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Encryption Key (API Secret)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          fpMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Xstream Encryption Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (Base32)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          fpMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste 5paisa TOTP Text Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      PIN / MPIN (not saved)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter your 5paisa PIN"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("5paisa") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("5paisa")}
+                        disabled={busyId === "5paisa"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "5paisa"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "5paisa"
+                        ? "Connecting 5paisa..."
+                        : "Connect 5paisa"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "fyers" && fyersStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* Fyers Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFyersStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            fyersStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {fyersStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Create Fyers API App
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://myapi.fyers.in/dashboard"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setFyersStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open myapi.fyers.in ↗
+                      </a>
+                    </div>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Click{" "}
+                      <span className="text-slate-200">
+                        Create App → Individual App
+                      </span>
+                      , add your Static IP, and copy{" "}
+                      <span className="text-slate-200">App ID</span> (e.g.{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        XXXXXXXX-100
+                      </code>
+                      ) and <span className="text-slate-200">App Secret</span>.
+                    </p>
+                  </div>
+
+                  {/* Fyers Step 2 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFyersStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          fyersStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {fyersStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 2 — Set Redirect URL
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Register this Redirect URL in your Fyers app settings:
+                    </p>
+                    <code className="mt-2 ml-8 block overflow-x-auto rounded-lg bg-slate-950 px-3 py-2 font-mono text-[11px] text-emerald-300">
+                      {typeof window !== "undefined"
+                        ? `${window.location.origin}/api/brokers/fyers/callback`
+                        : "http://localhost:3000/api/brokers/fyers/callback"}
+                    </code>
+                  </div>
+
+                  {/* Fyers Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFyersStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            fyersStepsDone.s3
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {fyersStepsDone.s3 ? "✓" : "3"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 3 — Enable External 2FA TOTP
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://myaccount.fyers.in"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setFyersStepsDone((s) => ({ ...s, s3: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open myaccount.fyers.in ↗
+                      </a>
+                    </div>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Go to{" "}
+                      <span className="text-slate-200">
+                        Manage Account → Security Settings → External 2FA TOTP
+                      </span>{" "}
+                      and enable it with your authenticator app.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFyersStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter App Keys →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "fyers" &&
+                fyersStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {fyersProfile?.name || "Fyers Trading Account"}
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          Fyers ID:{" "}
+                          {fyersProfile?.fy_id ?? fyersMeta?.clientId ?? "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">
+                          Available Balance:{" "}
+                        </span>
+                        <span className="font-semibold text-emerald-300">
+                          {(() => {
+                            const item =
+                              fyersFunds?.fund_limit?.find(
+                                (i) =>
+                                  i.id === 10 ||
+                                  /available balance/i.test(
+                                    String(i.title ?? ""),
+                                  ),
+                              ) ??
+                              fyersFunds?.fund_limit?.find((i) =>
+                                /total balance/i.test(String(i.title ?? "")),
+                              );
+                            return typeof item?.equityAmount === "number"
+                              ? `₹${item.equityAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : "-";
+                          })()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Email: </span>
+                        <span>{fyersProfile?.email_id || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Mobile: </span>
+                        <span>{fyersProfile?.mobile_number || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">TOTP Enabled: </span>
+                        <span>{fyersProfile?.totp ? "Yes" : "-"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("fyers")}
+                      disabled={busyId === "fyers"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setFyersStage("form");
+                        }}
+                        className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                      >
+                        Edit Keys
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleFyersRedirectLogin()}
+                        disabled={busyId === "fyers"}
+                        className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        {busyId === "fyers" ? "Redirecting..." : "Re-login"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "fyers" && fyersStage === "connect" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/75 px-4 py-3">
+                    <span className="text-xs text-slate-400">
+                      Fyers App ID &amp; Secret saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFyersStage("form");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      Edit Saved Keys
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("fyers") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("fyers")}
+                        disabled={busyId === "fyers"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleFyersRedirectLogin()}
+                      disabled={busyId === "fyers"}
+                      className="ml-auto w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50 sm:w-auto"
+                    >
+                      {busyId === "fyers"
+                        ? "Redirecting to Fyers..."
+                        : "Login with Fyers →"}
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "fyers" ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setErrorMsg(null);
+                    if (!apiKey.trim() && !fyersMeta?.hasApiKey) {
+                      setErrorMsg("Enter your Fyers App ID (e.g. XXXXXXXX-100).");
+                      return;
+                    }
+                    if (!apiSecret.trim() && !fyersMeta?.hasApiSecret) {
+                      setErrorMsg("Enter your Fyers App Secret.");
+                      return;
+                    }
+                    void handleFyersRedirectLogin({
+                      apiKey: apiKey.trim() || undefined,
+                      apiSecret: apiSecret.trim() || undefined,
+                      redirectUri: fyersRedirectUri.trim() || undefined,
+                      totpSecret: totpSecret.trim() || undefined,
+                    });
+                  }}
+                  className="mt-5 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setFyersStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      App ID / Client ID
+                    </label>
+                    <input
+                      type="text"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder={
+                        fyersMeta?.hasApiKey
+                          ? "Saved in MySQL (leave blank to keep)"
+                          : "e.g. XXXXXXXX-100"
+                      }
+                      autoComplete="off"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      App Secret
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          fyersMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Fyers App Secret"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Redirect URL
+                    </label>
+                    <input
+                      type="text"
+                      value={fyersRedirectUri}
+                      onChange={(e) => setFyersRedirectUri(e.target.value)}
+                      placeholder="http://localhost:3000/api/brokers/fyers/callback"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (Optional)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          fyersMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Base32 TOTP Secret (optional)"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("fyers") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("fyers")}
+                        disabled={busyId === "fyers"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "fyers"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "fyers"
+                        ? "Redirecting to Fyers..."
+                        : "Save & Login with Fyers →"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "motilal" &&
+                motilalStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* Motilal Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMotilalStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            motilalStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {motilalStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Create an API App (Get API Key + Secret)
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://invest.motilaloswal.com/moapi"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setMotilalStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open MO API Portal ↗
+                      </a>
+                    </div>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Go to{" "}
+                      <span className="text-slate-200">
+                        My Apps Dashboard → + Create an API key App
+                      </span>
+                      , register a Redirect URL, and copy your{" "}
+                      <span className="text-slate-200">API Key</span> and{" "}
+                      <span className="text-slate-200">API Secret Key</span>.
+                    </p>
+                  </div>
+
+                  {/* Motilal Step 2 */}
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMotilalStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          motilalStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+                        }`}
+                      >
+                        {motilalStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-100">
+                        Step 2 — Copy 32-Character TOTP Secret Key
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-amber-200/90">
+                      On the API portal profile dashboard, copy your{" "}
+                      <span className="font-semibold">
+                        32-character TOTP Secret Key
+                      </span>{" "}
+                      and store it securely.
+                    </p>
+                  </div>
+
+                  {/* Motilal Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMotilalStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          motilalStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {motilalStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 3 — Static IP Whitelist (Required for Orders)
+                      </span>
+                    </button>
+                    <p className="mt-1.5 pl-8 text-xs text-slate-400">
+                      Add up to 2 static IPs per app in the portal (orders from
+                      non-whitelisted IPs fail with error{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MO2035
+                      </code>
+                      ). Keep your{" "}
+                      <span className="text-slate-200">Password</span> and{" "}
+                      <span className="text-slate-200">
+                        PAN / DOB (dd/mm/yyyy)
+                      </span>{" "}
+                      ready (never stored).
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setMotilalStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Setup Done — Enter Credentials →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "motilal" &&
+                motilalStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {motilalProfile?.name || "Motilal Oswal Account"}
+                        </div>
+                        <div className="font-mono text-xs text-slate-400">
+                          Client ID:{" "}
+                          {motilalProfile?.clientcode ??
+                            motilalMeta?.clientId ??
+                            "-"}
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+                        CONNECTED
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-300 sm:grid-cols-2">
+                      <div>
+                        <span className="text-slate-500">
+                          Available Margin:{" "}
+                        </span>
+                        <span className="font-semibold text-emerald-300">
+                          {(() => {
+                            const item =
+                              motilalMargins?.find((i) =>
+                                /total available margin/i.test(
+                                  String(i.particulars ?? ""),
+                                ),
+                              ) ??
+                              motilalMargins?.find((i) =>
+                                /available/i.test(String(i.particulars ?? "")),
+                              );
+                            const amt =
+                              item?.amount !== undefined && item.amount !== ""
+                                ? Number(item.amount)
+                                : null;
+                            return amt !== null && Number.isFinite(amt)
+                              ? `₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : "-";
+                          })()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Email: </span>
+                        <span>{motilalProfile?.email || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Mobile: </span>
+                        <span>{motilalProfile?.mobileno || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Token Expiry: </span>
+                        <span>Daily 6:00 AM IST</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("motilal")}
+                      disabled={busyId === "motilal"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setPassword("");
+                        setMotilalTwoFA("");
+                        setMotilalStage("form");
+                      }}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "motilal" ? (
+                <form
+                  onSubmit={handleMotilalConnect}
+                  className="mt-5 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      Saved in{" "}
+                      <code className="rounded bg-slate-800 px-1 text-slate-200">
+                        MySQL (broker_connections)
+                      </code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setMotilalStage("steps");
+                      }}
+                      className="text-xs font-medium text-sky-300 hover:underline"
+                    >
+                      ← View Setup Steps
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        Login ID / Client Code
+                      </label>
+                      <input
+                        type="text"
+                        value={clientId}
+                        onChange={(e) => setClientId(e.target.value)}
+                        placeholder="e.g. AA017"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white uppercase outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                        2FA — PAN or DOB (not saved)
+                      </label>
+                      <input
+                        type="text"
+                        value={motilalTwoFA}
+                        onChange={(e) => setMotilalTwoFA(e.target.value)}
+                        placeholder="PAN or DD/MM/YYYY"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API Key
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiKey ? "text" : "password"}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          motilalMeta?.hasApiKey
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Motilal Oswal API Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      API Secret Key
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          motilalMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Motilal Oswal API Secret Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      TOTP Secret Key (32-char Base32)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showTotpSecret ? "text" : "password"}
+                        value={totpSecret}
+                        onChange={(e) => setTotpSecret(e.target.value)}
+                        placeholder={
+                          motilalMeta?.hasTotpSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste 32-char TOTP Secret Key"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTotpSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showTotpSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                      Trading Password (not saved)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter trading password"
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("motilal") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("motilal")}
+                        disabled={busyId === "motilal"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "motilal"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "motilal"
+                        ? "Connecting Motilal..."
+                        : "Connect Motilal Oswal"}
+                    </button>
+                  </div>
+                </form>
+              ) : selectedBroker.id === "aliceblue" &&
+                aliceStage === "steps" ? (
+                <div className="mt-5 space-y-3">
+                  {/* Alice Blue Step 1 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAliceStepsDone((s) => ({ ...s, s1: !s.s1 }))
+                        }
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                            aliceStepsDone.s1
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                          }`}
+                        >
+                          {aliceStepsDone.s1 ? "✓" : "1"}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          Step 1 — Create App on Alice Blue Developer Portal
+                        </span>
+                      </button>
+
+                      <a
+                        href="https://ant.aliceblueonline.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          setAliceStepsDone((s) => ({ ...s, s1: true }))
+                        }
+                        className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/35 transition hover:bg-sky-500/25"
+                      >
+                        Open ant.aliceblueonline.com ↗
+                      </a>
+                    </div>
+                    <p className="mt-2 pl-8 text-xs leading-relaxed text-slate-400">
+                      Go to <strong className="text-slate-200">Apps</strong>,
+                      create a new application, and copy your{" "}
+                      <strong className="text-slate-200">App Code</strong> (API
+                      Key) and{" "}
+                      <strong className="text-slate-200">App Secret</strong>.
+                    </p>
+                  </div>
+
+                  {/* Alice Blue Step 2 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAliceStepsDone((s) => ({ ...s, s2: !s.s2 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          aliceStepsDone.s2
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {aliceStepsDone.s2 ? "✓" : "2"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 2 — Set Redirect URL
+                      </span>
+                    </button>
+                    <p className="mt-2 pl-8 text-xs leading-relaxed text-slate-400">
+                      Register this Redirect URL in your Alice Blue app:
+                    </p>
+                    <div className="mt-2 ml-8 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[11px] text-emerald-300 select-all">
+                      {typeof window !== "undefined"
+                        ? `${window.location.origin}/api/brokers/aliceblue/callback`
+                        : "http://localhost:3000/api/brokers/aliceblue/callback"}
+                    </div>
+                  </div>
+
+                  {/* Alice Blue Step 3 */}
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/75 p-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAliceStepsDone((s) => ({ ...s, s3: !s.s3 }))
+                      }
+                      className="flex items-center gap-2.5 text-left"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          aliceStepsDone.s3
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-800 text-slate-300 ring-1 ring-slate-600"
+                        }`}
+                      >
+                        {aliceStepsDone.s3 ? "✓" : "3"}
+                      </span>
+                      <span className="text-sm font-semibold text-white">
+                        Step 3 — Static IP &amp; Daily Web Login
+                      </span>
+                    </button>
+                    <p className="mt-2 pl-8 text-xs leading-relaxed text-slate-400">
+                      Whitelist your server&apos;s static IPv4 in the A3 Portal
+                      (required for order placement — error{" "}
+                      <code className="text-amber-300">EC097</code> otherwise),
+                      and log in to{" "}
+                      <strong className="text-slate-200">
+                        ant.aliceblueonline.com
+                      </strong>{" "}
+                      once daily before connecting.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setAliceStage("form");
+                      }}
+                      className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                    >
+                      Continue to Keys →
+                    </button>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "aliceblue" &&
+                aliceStage === "connected" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          {aliceProfile?.clientName ||
+                            "Alice Blue Trading Account"}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs text-emerald-300">
+                          Client ID:{" "}
+                          {aliceProfile?.clientId ?? aliceMeta?.clientId ?? "-"}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                        Active
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-3">
+                      <p className="text-[11px] text-slate-400">
+                        Trading Limit
+                      </p>
+                      <p className="mt-1 font-mono text-sm font-semibold text-emerald-300">
+                        {typeof aliceLimits?.tradingLimit === "number"
+                          ? `₹${aliceLimits.tradingLimit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-3">
+                      <p className="text-[11px] text-slate-400">
+                        Utilized Margin
+                      </p>
+                      <p className="mt-1 font-mono text-sm font-semibold text-white">
+                        {typeof aliceLimits?.utilizedMargin === "number"
+                          ? `₹${aliceLimits.utilizedMargin.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-3">
+                      <p className="text-[11px] text-slate-400">Collateral</p>
+                      <p className="mt-1 font-mono text-sm font-semibold text-white">
+                        {typeof aliceLimits?.collateralMargin === "number"
+                          ? `₹${aliceLimits.collateralMargin.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-3 text-xs text-slate-300">
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-400">Account Status</span>
+                      <span>{aliceProfile?.accountStatus || "-"}</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-400">TOTP Enabled</span>
+                      <span>{aliceProfile?.isTotpEnabled || "-"}</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-400">POA Provided</span>
+                      <span>{aliceProfile?.isPoaProvided || "-"}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleDisconnect("aliceblue")}
+                      disabled={busyId === "aliceblue"}
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Disconnect
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setAliceStage("form");
+                        }}
+                        className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-800"
+                      >
+                        Edit Keys
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAliceLogin()}
+                        disabled={busyId === "aliceblue"}
+                        className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+                      >
+                        {busyId === "aliceblue" ? "Redirecting..." : "Re-login"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "aliceblue" &&
+                aliceStage === "connect" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-4 text-xs leading-relaxed text-sky-100">
+                    Alice Blue App Code &amp; App Secret are saved in{" "}
+                    <strong className="text-white">MySQL</strong>. Click below
+                    to sign in via Alice Blue and generate your daily session.
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setAliceStage("form");
+                      }}
+                      className="rounded-xl border border-slate-700 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800"
+                    >
+                      Edit Keys
+                    </button>
+                    <div className="flex items-center gap-2">
+                      {connectedMap.has("aliceblue") && (
+                        <button
+                          type="button"
+                          onClick={() => handleDisconnect("aliceblue")}
+                          disabled={busyId === "aliceblue"}
+                          className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          Disconnect
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleAliceLogin()}
+                        disabled={busyId === "aliceblue"}
+                        className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        {busyId === "aliceblue"
+                          ? "Redirecting to Alice Blue..."
+                          : "Login with Alice Blue →"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : selectedBroker.id === "aliceblue" ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setErrorMsg(null);
+                    if (!apiKey.trim() && !aliceMeta?.hasApiKey) {
+                      setErrorMsg("Enter your Alice Blue App Code (API Key).");
+                      return;
+                    }
+                    if (!apiSecret.trim() && !aliceMeta?.hasApiSecret) {
+                      setErrorMsg("Enter your Alice Blue App Secret.");
+                      return;
+                    }
+                    void handleAliceLogin({
+                      apiKey: apiKey.trim() || undefined,
+                      apiSecret: apiSecret.trim() || undefined,
+                    });
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-300">
+                      Alice Blue ANT Credentials
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setAliceStage("steps");
+                      }}
+                      className="text-sky-400 hover:text-sky-300"
+                    >
+                      View Setup Steps
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      App Code (API Key)
+                    </label>
+                    <input
+                      type="text"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder={
+                        aliceMeta?.hasApiKey
+                          ? "Saved in MySQL (leave blank to keep)"
+                          : "Paste Alice Blue App Code"
+                      }
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      App Secret
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type={showApiSecret ? "text" : "password"}
+                        value={apiSecret}
+                        onChange={(e) => setApiSecret(e.target.value)}
+                        placeholder={
+                          aliceMeta?.hasApiSecret
+                            ? "Saved in MySQL (leave blank to keep)"
+                            : "Paste Alice Blue App Secret"
+                        }
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiSecret((v) => !v)}
+                        className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-2 text-[11px] text-slate-300 hover:text-white"
+                      >
+                        {showApiSecret ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {connectedMap.has("aliceblue") && (
+                      <button
+                        type="button"
+                        onClick={() => handleDisconnect("aliceblue")}
+                        disabled={busyId === "aliceblue"}
+                        className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busyId === "aliceblue"}
+                      className="ml-auto rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      {busyId === "aliceblue"
+                        ? "Redirecting to Alice Blue..."
+                        : "Save & Login with Alice Blue →"}
+                    </button>
+                  </div>
+                </form>
               ) : (
                 <form onSubmit={handleConnectSubmit} className="mt-5 space-y-4">
                   <div>
@@ -3060,7 +6105,13 @@ export function BrokerConnectModal({
                             broker.id === "dhan" ||
                             broker.id === "zerodha" ||
                             broker.id === "upstox" ||
-                            broker.id === "icicidirect") &&
+                            broker.id === "icicidirect" ||
+                            broker.id === "hdfcsky" ||
+                            broker.id === "kotakneo" ||
+                            broker.id === "5paisa" ||
+                            broker.id === "fyers" ||
+                            broker.id === "motilal" ||
+                            broker.id === "aliceblue") &&
                           !connection
                             ? () => openBrokerAuth(broker)
                             : undefined
@@ -3071,7 +6122,13 @@ export function BrokerConnectModal({
                             broker.id === "dhan" ||
                             broker.id === "zerodha" ||
                             broker.id === "upstox" ||
-                            broker.id === "icicidirect") &&
+                            broker.id === "icicidirect" ||
+                            broker.id === "hdfcsky" ||
+                            broker.id === "kotakneo" ||
+                            broker.id === "5paisa" ||
+                            broker.id === "fyers" ||
+                            broker.id === "motilal" ||
+                            broker.id === "aliceblue") &&
                           !connection
                             ? "cursor-pointer"
                             : ""
